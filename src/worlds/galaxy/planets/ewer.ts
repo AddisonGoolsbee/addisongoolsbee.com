@@ -1,6 +1,9 @@
-import { Box3, BoxGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, LatheGeometry, Matrix4, Mesh, Quaternion, TubeGeometry, Vector2, Vector3 } from "three";
+import { Box3, BoxGeometry, type BufferGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, AdditiveBlending, RingGeometry, Quaternion, TubeGeometry, Vector2, Vector3 } from "three";
 import { TriMesh, box, capsule, zone, type Body } from "../../../engine/physics3d";
-import { color, faceted, paint, toon, withOutline } from "../../../engine/style";
+import type { Jug } from "../../../engine/props/jug";
+import { HULL_PROFILE } from "../../../engine/props/jug/model";
+import { DEFAULT_TINT } from "../../../engine/props/jug/parts";
+import { color, faceted, hash, paint, toon, withOutline } from "../../../engine/style";
 import { Y, shaded } from "../kit/art";
 import { plume } from "../kit/cues-plume";
 import { lampTrail } from "../kit/cues-trail";
@@ -74,6 +77,55 @@ export function sloshAt(t: number, reduced: boolean, center = new Vector3()) {
   return { center, radius: SLOSH.level + SLOSH.rise * Math.sin(2 * phi + 0.6), phi };
 }
 
+const seaAt = new Vector3();
+export const flood = (p: Vector3) => {
+  let low = Infinity;
+  for (let i = 0; i < 96; i++) {
+    const w = sloshAt((i / 96) * SLOSH.period, false, seaAt);
+    low = Math.min(low, p.distanceTo(w.center) - (w.radius - SLOSH.sunk));
+  }
+  return low;
+};
+
+export const TIDE_MARK = { dry: 0.15, wet: "turquoise", line: "seafoam" };
+export function stain(geometry: BufferGeometry, matrix?: Matrix4) {
+  const pos = geometry.getAttribute("position");
+  const col = geometry.getAttribute("color");
+  const marks = new Uint8Array(pos.count / 3);
+  const v = new Vector3();
+  const wet = color(TIDE_MARK.wet);
+  const line = color(TIDE_MARK.line);
+  for (let f = 0; f < marks.length; f++) {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let k = 0; k < 3; k++) {
+      v.fromBufferAttribute(pos, f * 3 + k);
+      if (matrix) v.applyMatrix4(matrix);
+      const m = flood(v);
+      lo = Math.min(lo, m);
+      hi = Math.max(hi, m);
+    }
+    if (lo >= TIDE_MARK.dry) continue;
+    marks[f] = hi >= TIDE_MARK.dry ? 2 : 1;
+    const c = marks[f] === 2 ? line : wet;
+    const j = 0.94 + 0.12 * hash(v.x * 7.1, v.y * 7.3, v.z * 7.7);
+    for (let k = 0; k < 3; k++) col.setXYZ(f * 3 + k, c.r * j, c.g * j, c.b * j);
+  }
+  col.needsUpdate = true;
+  geometry.userData.tide = marks;
+  return geometry;
+}
+
+export const WARN = { ahead: 3, step: 0.1, rings: 3, wide: 2.2 };
+export const tideIn = (p: Vector3, t: number, reduced: boolean) => {
+  const n = Math.round(WARN.ahead / WARN.step);
+  for (let i = 0; i <= n; i++) {
+    const w = sloshAt(t + (i * WARN.ahead) / n, reduced, seaAt);
+    if (p.distanceTo(w.center) < w.radius - SLOSH.sunk) return (i * WARN.ahead) / n;
+  }
+  return Infinity;
+};
+
 export const SPOUT = { az: 75, polar: 32, length: 3 * S, width: 1.4 * S, thick: 0.35 * S, top: 6.3 * S, pad: 39.5 };
 const HANDLE_AZ = 255;
 const HANDLE = (
@@ -88,33 +140,78 @@ const HANDLE = (
 ).map(([rho, y]): [number, number] => [rho * S, y * S]);
 const GRIP = 0.6 * S;
 const basis = (up: Vector3, along: Vector3) => new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(up.clone().cross(along).normalize(), up, along));
-const SHELF = { polar: 98, high: 0.65, long: 2.6, wide: 2.4, deep: 1.4, lip: 0.22, rim: 0.16 };
-const shelfUp = around(SHELF.polar, HANDLE_AZ);
-export const SHELF_TOP = lift(ground(shelfUp), SHELF.high);
-const shelfTurn = basis(shelfUp, around(SHELF.polar + 90, HANDLE_AZ));
-export const SHELF_STEP = [-1, 1].map((x): Spot => ({ at: new Vector3(x * (SHELF.wide / 2 - 0.4), 0, -SHELF.long / 2 + 0.35).applyQuaternion(shelfTurn).add(SHELF_TOP.at), up: shelfUp.clone() }));
 export const RISE = 24;
 
 const handlePoint = ([rho, y]: [number, number]) => C.clone().addScaledVector(AXIS, y).addScaledVector(around(90, HANDLE_AZ), rho);
+const CURVE = new CatmullRomCurve3(HANDLE.map(handlePoint));
 
-export const handleTop = (i: number): Spot => {
-  const p = handlePoint(HANDLE[i]);
-  const up = p.clone().sub(C).normalize();
-  return { at: p.addScaledVector(up, GRIP), up };
+export const DECK = { lift: 0.12, back: 1.6, segs: 12, wide: 2.4, thick: 0.3, curb: 0.6, rail: 0.22 };
+export const onHandle = (t: number, side = 0): Spot => {
+  const c = CURVE.getPoint(t);
+  const along = CURVE.getTangent(t);
+  const up = c.clone().sub(C).projectOnPlane(along).normalize();
+  return { at: c.addScaledVector(up, GRIP + DECK.lift).addScaledVector(up.clone().cross(along).normalize(), side), up };
+};
+export const handleTop = (i: number) => onHandle(i / (HANDLE.length - 1));
+const alongAt = (t: number) => CURVE.getTangent(t);
+
+export const SHELF = { t: 0.45, long: 2.6, wide: DECK.wide, deep: 0.5, sit: 0.55 };
+const shelfMid = onHandle(SHELF.t);
+const shelfUp = shelfMid.up;
+const shelfAlong = alongAt(SHELF.t).projectOnPlane(shelfUp).normalize();
+const shelfTurn = basis(shelfUp, shelfAlong);
+export const SHELF_TOP: Spot = { at: shelfMid.at.clone().addScaledVector(shelfAlong, SHELF.sit), up: shelfUp.clone() };
+const onShelf = (x: number, y: number, z: number) => new Vector3(x, y, z).applyQuaternion(shelfTurn).add(shelfMid.at);
+export const SHELF_LAMP = { size: 2.4, cap: 0.43 * 2.4 };
+export const SHELF_STEP = [-1, 1].map((x): Spot => ({ at: onShelf(x * (SHELF.wide / 2 - DECK.rail / 2), DECK.curb, SHELF.long / 2 - DECK.rail / 2), up: shelfUp.clone() }));
+const DECK_TO = (() => {
+  let t = SHELF.t;
+  while (onHandle(t).at.distanceTo(shelfMid.at) < SHELF.long / 2 - 0.25) t -= 0.002;
+  return t;
+})();
+
+export const deckPoints = () => [onHandle(0).at.addScaledVector(alongAt(0), -DECK.back), ...Array.from({ length: DECK.segs + 1 }, (_, k) => onHandle((DECK_TO * k) / DECK.segs).at)];
+export const deckSpans = () => {
+  const pts = deckPoints();
+  return pts.slice(1).map((q, k) => {
+    const p = pts[k];
+    const along = q.clone().sub(p);
+    const length = along.length();
+    along.divideScalar(length);
+    const up = p.clone().add(q).multiplyScalar(0.5).sub(C).projectOnPlane(along).normalize();
+    return { mid: p.clone().add(q).multiplyScalar(0.5), along, up, length, turn: basis(up, along) };
+  });
 };
 
-const handleCurve = () => new CatmullRomCurve3(HANDLE.map(handlePoint));
-export const TRAIL = { pairs: 7, from: 0.03, to: 4 / (HANDLE.length - 1), spread: 35, rest: 0.72 };
-export const onHandle = (t: number, spread = 0): Spot => {
-  const curve = handleCurve();
-  const c = curve.getPoint(t);
-  const along = curve.getTangent(t);
-  const top = c.clone().sub(C).projectOnPlane(along).normalize();
-  const up = top.clone().multiplyScalar(Math.cos(spread * DEG)).addScaledVector(along.clone().cross(top).normalize(), Math.sin(spread * DEG));
-  return { at: c.addScaledVector(up, GRIP), up };
+export const TRAIL = { pairs: 5, from: 0.03, to: DECK_TO - 0.02, rest: 0.22 };
+const railTop = (t: number, side: number): Spot => {
+  const s = onHandle(t, side * (DECK.wide / 2 - DECK.rail / 2));
+  return { at: s.at.addScaledVector(s.up, DECK.curb), up: s.up };
 };
-export const handleTrail = () =>
-  Array.from({ length: TRAIL.pairs }, (_, k) => TRAIL.from + ((TRAIL.to - TRAIL.from) * k) / (TRAIL.pairs - 1)).flatMap((t) => [onHandle(t, -TRAIL.spread), onHandle(t, TRAIL.spread)]);
+export const handleTrail = () => Array.from({ length: TRAIL.pairs }, (_, k) => TRAIL.from + ((TRAIL.to - TRAIL.from) * k) / (TRAIL.pairs - 1)).flatMap((t) => [railTop(t, -1), railTop(t, 1)]);
+
+export const LID = { polar: 21, curb: 0.6, thick: 0.25, sink: 0.1, seg: 0.8, gaps: [[HANDLE_AZ, 23], [SPOUT.az, 19]] as [number, number][] };
+export const lidSpans = () => {
+  const rho = reach(around(LID.polar, 0)) * Math.sin(LID.polar * DEG);
+  const gaps = [...LID.gaps].sort((a, b) => a[0] - b[0]);
+  return gaps.flatMap(([at, half], i) => {
+    const [next, nextHalf] = gaps[(i + 1) % gaps.length];
+    const from = at + half;
+    const to = next - nextHalf + (i + 1 === gaps.length ? 360 : 0);
+    const n = Math.ceil(((to - from) * DEG * rho) / LID.seg);
+    return Array.from({ length: n }, (_, k) => {
+      const a = from + ((to - from) * k) / n;
+      const b = from + ((to - from) * (k + 1)) / n;
+      const p = ground(around(LID.polar, a)).at;
+      const q = ground(around(LID.polar, b)).at;
+      const along = q.clone().sub(p);
+      const length = along.length();
+      along.divideScalar(length);
+      const up = around(LID.polar, (a + b) / 2);
+      return { mid: p.add(q).multiplyScalar(0.5), up, length, turn: basis(up, along) };
+    });
+  });
+};
 
 const X = new Vector3(1, 0, 0);
 export const DRUM = { inner: 5.5, outer: 6.5, back: 0.8, length: 9, ring: 1.5, deck: 0.3, staves: 16, omega: 0.4, calm: 0.28, spin: 2.19, box: 4.8, axle: 0.45, axleReach: 1.4, rails: 3, railHigh: 0.6 };
@@ -180,6 +277,29 @@ function rail(b: Builder, angle: number) {
   return g;
 }
 
+export const MARK = { high: 11, scale: 3.4, spin: 0.5, bob: 0.3 };
+const MARK_ROWS: [number, number][] = [[0, 0], ...HULL_PROFILE, [0.046, 0.53], [0.036, 0.537], [0, 0.537]];
+const MARK_TALL = MARK_ROWS[MARK_ROWS.length - 1][1] * MARK.scale;
+
+function jugMark(b: Builder, jug: Jug) {
+  const geo = faceted(new LatheGeometry(MARK_ROWS.map(([r, y]) => new Vector2(r * MARK.scale, y * MARK.scale - MARK_TALL / 2)), 10));
+  const mark = withOutline(new Mesh(geo, new MeshBasicMaterial({ color: color(DEFAULT_TINT) })));
+  mark.name = "jug-mark";
+  mark.userData = { body: jug.body, size: MARK_TALL };
+  mark.raycast = () => undefined;
+  b.add(mark);
+  const up = new Vector3();
+  const spin = new Quaternion();
+  b.frame((_dt, t) => {
+    b.world.gravityAt(jug.body.position, up).negate();
+    mark.visible = !jug.body.held && up.lengthSq() > 0;
+    if (!mark.visible) return;
+    up.normalize();
+    mark.position.copy(jug.body.position).addScaledVector(up, MARK.high + (b.reduced ? 0 : Math.sin(t * 1.3) * MARK.bob));
+    mark.quaternion.setFromUnitVectors(Y, up).multiply(spin.setFromAxisAngle(Y, b.reduced ? 0 : t * MARK.spin));
+  });
+}
+
 export const ewer: Planet = {
   id: "ewer",
   name: "Ewer",
@@ -206,6 +326,8 @@ export const ewer: Planet = {
         b.kit.lit,
       ),
     );
+    stain(jug.geometry, matrix);
+    jug.name = "ewer-body";
     jug.applyMatrix4(matrix);
     b.add(jug);
 
@@ -260,15 +382,32 @@ export const ewer: Planet = {
     });
 
     const points = HANDLE.map(handlePoint);
-    b.add(shaded(b.kit, new TubeGeometry(handleCurve(), 14, GRIP, 6, false), "moon", 0.06));
-    const dusk = toon("dusk");
-    lampTrail(b, handleTrail(), "gold", dusk);
-    lampTrail(b, SHELF_STEP, "gold", dusk, 1.7);
+    const tube = shaded(b.kit, new TubeGeometry(CURVE, 14, GRIP, 6, false), "moon", 0.06);
+    stain(tube.geometry);
+    tube.name = "ewer-handle";
+    b.add(tube);
     for (let i = 0; i + 1 < points.length; i++) {
       const along = points[i + 1].clone().sub(points[i]);
       const length = along.length();
       b.still(capsule(GRIP, length + GRIP * 2), points[i].clone().add(points[i + 1]).multiplyScalar(0.5), new Quaternion().setFromUnitVectors(Y, along.normalize()));
     }
+    const plank = (w: number, h: number, l: number, at: Vector3, turn: Quaternion, tint: string) => {
+      b.still(box(w, h, l), at, turn, { friction: 0.95 });
+      const m = shaded(b.kit, new BoxGeometry(w, h, l), tint, 0.05);
+      m.position.copy(at);
+      m.quaternion.copy(turn);
+      b.add(m);
+    };
+    for (const span of deckSpans()) {
+      const long = span.length + 0.12;
+      const side = span.up.clone().cross(span.along).normalize();
+      plank(DECK.wide, DECK.thick, long, span.mid.clone().addScaledVector(span.up, -DECK.thick / 2), span.turn, "paper-dim");
+      for (const k of [-1, 1]) plank(DECK.rail, DECK.curb, long, span.mid.clone().addScaledVector(span.up, DECK.curb / 2).addScaledVector(side, k * (DECK.wide / 2 - DECK.rail / 2)), span.turn, "gold-deep");
+    }
+    for (const span of lidSpans()) plank(LID.thick, LID.curb + LID.sink, span.length + 0.06, span.mid.clone().addScaledVector(span.up, (LID.curb - LID.sink) / 2), span.turn, "gold-deep");
+    const dusk = toon("dusk");
+    lampTrail(b, handleTrail(), "gold", dusk);
+    lampTrail(b, SHELF_STEP, "gold", dusk, SHELF_LAMP.size);
 
     const spoutUp = around(SPOUT.polar, SPOUT.az);
     const spoutAlong = around(SPOUT.polar + 90, SPOUT.az);
@@ -281,6 +420,7 @@ export const ewer: Planet = {
     b.add(spout);
 
     const water = new Mesh(faceted(new IcosahedronGeometry(1, 3)), toon("lagoon", { transparent: true }));
+    water.name = "ewer-sea";
     (water.material as { opacity: number }).opacity = 0.78;
     b.add(water);
     const wc = new Vector3();
@@ -305,9 +445,9 @@ export const ewer: Planet = {
 
     b.beacon("ewer", "Ewer", DRUM_SPOTS.lamp);
     b.glint(DRUM_SPOTS.rim);
-    b.glint(handleTop(4));
-    b.checkpoint(ground(around(22, 250)), handleTop(1).at);
-    b.glint(handleTop(2));
+    b.glint(onHandle(0.12, -0.6));
+    b.checkpoint(ground(around(19, HANDLE_AZ)), handleTop(1).at);
+    b.glint(onHandle(0.3, 0.6));
     b.glint(ground(around(95, SPOUT.az)));
     b.glint(ground(around(118, 165)));
     b.glint(ground(around(72, 345)));
@@ -320,28 +460,25 @@ export const ewer: Planet = {
     b.spot("lip", DRUM_SPOTS.lip);
     b.bloom({ id: "ewer-out", pad: DRUM_SPOTS.out, to: "ewer:lip", tint: "crystal" });
 
-    const shelfAt = SHELF_TOP.at.clone().addScaledVector(shelfUp, -SHELF.deep / 2);
-    b.still(box(SHELF.wide, SHELF.deep, SHELF.long), shelfAt, shelfTurn, { friction: 0.9 });
-    const shelf = withOutline(new Mesh(paint(faceted(new BoxGeometry(SHELF.wide, SHELF.deep, SHELF.long, 2, 1, 2)), "moon", 0.06, (p) => (p.y > SHELF.deep / 2 - 0.2 ? color("gold") : null)), b.kit.lit));
-    shelf.position.copy(shelfAt);
-    shelf.quaternion.copy(shelfTurn);
-    b.add(shelf);
-    const lipY = SHELF.deep / 2 + SHELF.lip / 2;
+    plank(SHELF.wide, SHELF.deep, SHELF.long, onShelf(0, -SHELF.deep / 2, 0), shelfTurn, "gold");
     for (const [x, z, w, l] of [
-      [0, SHELF.long / 2 - SHELF.rim / 2, SHELF.wide, SHELF.rim],
-      [SHELF.wide / 2 - SHELF.rim / 2, 0, SHELF.rim, SHELF.long],
-      [-SHELF.wide / 2 + SHELF.rim / 2, 0, SHELF.rim, SHELF.long],
+      [0, SHELF.long / 2 - DECK.rail / 2, SHELF.wide, DECK.rail],
+      [SHELF.wide / 2 - DECK.rail / 2, 0, DECK.rail, SHELF.long],
+      [-SHELF.wide / 2 + DECK.rail / 2, 0, DECK.rail, SHELF.long],
     ]) {
-      const at = new Vector3(x, lipY, z).applyQuaternion(shelfTurn).add(shelfAt);
-      b.still(box(w, SHELF.lip, l), at, shelfTurn, { friction: 0.9 });
-      const lip = shaded(b.kit, new BoxGeometry(w, SHELF.lip, l), "gold-deep", 0.05);
+      const at = onShelf(x, DECK.curb / 2, z);
+      b.still(box(w, DECK.curb, l), at, shelfTurn, { friction: 0.9 });
+      const lip = new Mesh(new BoxGeometry(w, DECK.curb, l), b.kit.glow("gold-hi"));
       lip.position.copy(at);
       lip.quaternion.copy(shelfTurn);
-      b.add(lip);
+      b.add(withOutline(lip));
     }
 
     const floaters = [ground(around(82, 130)), SHELF_TOP].map((s, i) => b.jug(s, 0.45 + i * 0.2, true));
-    for (const j of floaters) plume(b, j, RISE);
+    for (const j of floaters) {
+      plume(b, j, RISE);
+      jugMark(b, j);
+    }
     const g = new Vector3();
     const push = new Vector3();
     b.step(({ t }) => {
@@ -376,6 +513,33 @@ export const ewer: Planet = {
         m.scale.setScalar(1 - 0.5 * s);
       });
     });
-    b.status(() => ({ ewerSea: Number(wr.toFixed(2)), ewerTurn: Number(turn.toFixed(2)) }));
+    const warn = new Group();
+    warn.name = "ewer-tide-warn";
+    const ripple = new RingGeometry(0.86, 1, 28);
+    const ripples = Array.from({ length: WARN.rings }, () => {
+      const m = new Mesh(ripple, new MeshBasicMaterial({ color: color("seafoam"), transparent: true, blending: AdditiveBlending, depthWrite: false }));
+      m.raycast = () => undefined;
+      warn.add(m);
+      return m;
+    });
+    b.add(warn);
+    let left = Infinity;
+    const flat = new Quaternion();
+    const Z = new Vector3(0, 0, 1);
+    b.frame((_dt, t) => {
+      const feet = b.character.feet;
+      left = feet.distanceTo(C) < EWER.radius + 3 ? tideIn(feet, t, b.reduced) : Infinity;
+      warn.visible = left > 0 && left <= WARN.ahead;
+      if (!warn.visible) return;
+      const urge = 1 - left / WARN.ahead;
+      warn.position.copy(feet).addScaledVector(b.character.up, 0.06);
+      warn.quaternion.copy(flat.setFromUnitVectors(Z, b.character.up));
+      ripples.forEach((m, i) => {
+        const k = ((b.reduced ? 0.5 : 0.9 + 1.6 * urge) * t + i / WARN.rings) % 1;
+        m.scale.setScalar(0.4 + WARN.wide * k);
+        (m.material as MeshBasicMaterial).opacity = (0.35 + 0.65 * urge) * (1 - k);
+      });
+    });
+    b.status(() => ({ ewerSea: Number(wr.toFixed(2)), ewerTurn: Number(turn.toFixed(2)), ewerTide: Number.isFinite(left) ? Number(left.toFixed(1)) : -1 }));
   },
 };
