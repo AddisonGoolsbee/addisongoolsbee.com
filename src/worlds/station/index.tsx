@@ -86,7 +86,7 @@ const StationWorld: Component = () => {
       class="fixed inset-0 overflow-hidden pointer-events-none select-none font-display text-starlight"
       style={{ "-webkit-user-select": "none" }}
     >
-      <div class="absolute inset-x-0 bottom-[12%] flex flex-col items-center pointer-events-none transition-opacity duration-700" style={{ opacity: intro() ? 1 : 0 }}>
+      <div class="absolute inset-x-0 bottom-60 sm:bottom-[12%] flex flex-col items-center pointer-events-none transition-opacity duration-700" style={{ opacity: intro() ? 1 : 0 }}>
         <p class="rounded-full bg-night/50 px-3 py-0.5 text-lg sm:text-xl text-starlight/90 [text-shadow:0_0_0.3em_#05070f,0_0_0.12em_#05070f,0_1px_2px_#05070f] motion-safe:animate-fade-in">a station, slightly derelict</p>
       </div>
 
