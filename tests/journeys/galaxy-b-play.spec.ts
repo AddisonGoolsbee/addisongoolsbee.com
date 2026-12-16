@@ -331,7 +331,7 @@ test("gust: vane bloom, windy bridge, crumbling tiles, vent, runway, bellows, su
   await g.face(many("tiles")[2]);
   await g.until(calmStart, 6000);
   for (const [i, t] of [many("tiles")[2], one("rest")].entries()) expect((await g.jumpTo(t, { fast: true, lead: 40 })).deaths, `tile ${i + 2}`).toBe(0);
-  expect(await g.walk(one("rest"))).toBe(true);
+  expect(await g.walk(many("marks")[1], { near: 0.4 })).toBe(true);
   expect((await g.seen()).checkpoint).toBe("gust:c1");
   expect(await g.walk(one("vent"), { near: 0.4 })).toBe(true);
   await g.face(one("ledge"));
