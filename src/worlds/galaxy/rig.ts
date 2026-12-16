@@ -1,7 +1,11 @@
-import { Quaternion, Vector3, type PerspectiveCamera } from "three";
+import { Matrix4, Quaternion, Vector3, type PerspectiveCamera } from "three";
 import { cast, frameQuaternion, type Body, type CharacterController, type World } from "../../engine/physics3d";
 import type { Look } from "../../engine/look";
+import type { Watch } from "./kit/types";
 
+export const WATCH = { back: 3.4, rise: 3.6, ahead: 2, ease: 0.6, turn: 3, slow: 0.05 };
+
+export const watchSeat = (at: Vector3, up: Vector3, ahead: Vector3, out: Vector3) => out.copy(at).addScaledVector(up, 0.3 + WATCH.rise).addScaledVector(ahead, -WATCH.back);
 export const RIG = { distance: 5.4, flight: 8.5, height: 0.35, near: 0.9, rate: 7, fov: 62, sprint: 6, flightFov: 8, side: 0.9, rise: 0.3, ease: 0.25, clear: 0.12, ball: 0.2 };
 
 const Y = new Vector3(0, 1, 0);
@@ -27,9 +31,51 @@ export function createRig(camera: PerspectiveCamera, character: CharacterControl
   let fov = RIG.fov;
   let shoulder = 0;
   let pull: number = RIG.distance;
+  let watched = 0;
+  let watching = false;
+  const watchAt = new Vector3();
+  const watchUp = new Vector3();
+  const watchDir = new Vector3();
+  const travel = new Vector3();
+  const seat = new Vector3();
+  const sightAt = new Vector3();
+  const lookTo = new Vector3();
+  const aimAt = new Matrix4();
+  const watchView = new Quaternion();
   const mine = (b: Body) => b !== character.body && b !== character.legs && b.kind !== "dynamic";
 
-  const update = (dt: number, o: { alpha: number; fov: number; flying: boolean; sprinting: boolean; reduced: boolean; snap?: boolean; shoulder?: boolean }) => {
+  const follow = (dt: number, w: Watch | null, reduced: boolean, snap: boolean) => {
+    if (w) {
+      world.gravityAt(w.at, watchUp).negate().normalize();
+      travel.copy(w.ahead).projectOnPlane(watchUp);
+      const fresh = !watching || snap || reduced;
+      watchDir.projectOnPlane(watchUp).normalize();
+      if (travel.length() > WATCH.slow) {
+        travel.normalize();
+        if (fresh) watchDir.copy(travel);
+        else watchDir.applyAxisAngle(watchUp, Math.atan2(lookTo.crossVectors(watchDir, travel).dot(watchUp), watchDir.dot(travel)) * (1 - Math.exp(-WATCH.turn * dt)));
+      } else if (fresh) watchDir.copy(back).negate().projectOnPlane(watchUp).normalize();
+      watchAt.copy(w.at);
+      watching = true;
+    }
+    watched = snap || reduced ? (w ? 1 : 0) : Math.min(1, Math.max(0, watched + (w ? dt : -dt) / WATCH.ease));
+    if (!watched) {
+      watching = false;
+      return;
+    }
+    sightAt.copy(watchAt).addScaledVector(watchUp, 0.3);
+    watchSeat(watchAt, watchUp, watchDir, seat).sub(sightAt);
+    const span = seat.length();
+    const wall = cast(world, sightAt, seat.divideScalar(span), span, RIG.ball, mine);
+    seat.multiplyScalar(wall === null ? span : Math.max(RIG.near, wall)).add(sightAt);
+    aimAt.lookAt(seat, lookTo.copy(watchAt).addScaledVector(watchDir, WATCH.ahead), watchUp);
+    watchView.setFromRotationMatrix(aimAt);
+    const e = watched * watched * (3 - 2 * watched);
+    camera.position.lerp(seat, e);
+    camera.quaternion.slerp(watchView, e);
+  };
+
+  const update = (dt: number, o: { alpha: number; fov: number; flying: boolean; sprinting: boolean; reduced: boolean; snap?: boolean; shoulder?: boolean; watch?: Watch | null }) => {
     frameQuaternion(character.up, character.forward, target);
     if (o.snap) frame.copy(target);
     else frame.slerp(target, 1 - Math.exp(-RIG.rate * dt));
@@ -81,6 +127,7 @@ export function createRig(camera: PerspectiveCamera, character: CharacterControl
     }
     camera.position.copy(want);
     camera.quaternion.copy(view);
+    follow(dt, o.watch ?? null, o.reduced, !!o.snap);
     const f = o.fov + (o.flying && !o.reduced ? RIG.flightFov : 0) + (o.sprinting && !o.reduced ? RIG.sprint : 0);
     fov += (f - fov) * Math.min(1, dt * 6);
     if (Math.abs(camera.fov - fov) > 0.02) {
@@ -106,6 +153,9 @@ export function createRig(camera: PerspectiveCamera, character: CharacterControl
     },
     get distance() {
       return distance;
+    },
+    get watched() {
+      return watched;
     },
   };
 }

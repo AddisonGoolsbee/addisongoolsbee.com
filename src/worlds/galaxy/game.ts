@@ -426,7 +426,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   const place = (dt: number, snap = false) => {
     const portrait = camera.aspect < 1;
     const flying = !!runtime.flying || !!ride || mode === "arrive";
-    rig.update(dt, { alpha: world.alpha, fov: portrait ? 78 : 62, flying, sprinting: character.sprinting, reduced, snap, shoulder: throwing() });
+    rig.update(dt, { alpha: world.alpha, fov: portrait ? 78 : 62, flying, sprinting: character.sprinting, reduced, snap, shoulder: throwing(), watch: mode === "play" && !flying && !runtime.dying ? runtime.watch : null });
     character.eye(world.alpha, eyeAt);
     if (blend >= 0) {
       blend += dt;

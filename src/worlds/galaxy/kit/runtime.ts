@@ -7,7 +7,7 @@ import { disposeTree } from "../../../engine/style";
 import { pocket } from "../../../pocket";
 import { beaconMesh, bloomMesh, glintMesh, orient, type Kit } from "./art";
 import { JUMP_CUE, jumpCue } from "./cues-jump";
-import type { Beacon, Bloom, Builder, Checkpoint, Frame, Glint, Hazard, Hop, Piece, Planet, Spot } from "./types";
+import type { Beacon, Bloom, Builder, Checkpoint, Frame, Glint, Hazard, Hop, Piece, Planet, Spot, Watch } from "./types";
 
 export const LOST = 1.4;
 export const FAR = 420;
@@ -76,6 +76,7 @@ export function* buildRuntime(o: RuntimeOptions) {
   const resets = new Map<string, (() => void)[]>();
   const statuses: (() => Record<string, string | number | boolean>)[] = [];
   const ghosts: (() => boolean)[] = [];
+  const watches: (() => Watch | null)[] = [];
   const pounds: ((point: Vector3, ground: Body | null) => void)[] = [];
   const litListeners: ((id: string) => void)[] = [];
   const bouncy = new Map<Body, number | Hop>();
@@ -253,6 +254,9 @@ export function* buildRuntime(o: RuntimeOptions) {
       },
       ghost(fn) {
         ghosts.push(fn);
+      },
+      watch(fn) {
+        watches.push(fn);
       },
       pound(fn) {
         pounds.push(fn);
@@ -616,6 +620,13 @@ export function* buildRuntime(o: RuntimeOptions) {
     },
     get ghost() {
       return ghosts.some((fn) => fn());
+    },
+    get watch() {
+      for (const fn of watches) {
+        const w = fn();
+        if (w) return w;
+      }
+      return null;
     },
     get checkpoint() {
       return checkpoint[last] ?? "";

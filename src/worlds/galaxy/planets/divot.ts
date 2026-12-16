@@ -12,6 +12,7 @@ import { DIVOT, PEBBLES, WICK } from "../layout";
 
 const C = DIVOT.center;
 const R = DIVOT.radius;
+const GLOBE = { center: C, radius: R };
 export const TEE = facing(C, WICK.center, 0.2);
 export const HOME = dir(-0.735, -0.276, 0.619);
 const EAST = perpendicular(TEE);
@@ -24,7 +25,8 @@ export const DISC = { up: dir(0.15, 1, 0.2), under: 3.4, half: 2.4, edge: 0.4, r
 export const CUE = { shaft: 2.6, motes: 9, fall: 3, hop: 1.1, streak: 0.45 };
 export const SIGNPOST = { heading: 1.5, metres: 1.3 };
 export const GATE = { period: 3.2, open: 0.5, radius: 0.95, wall: 0.5, width: 1.1 };
-export const LINE = { slow: 0.3, hole: 0.34 };
+export const LANDMARK = { up: dir(0.68, -0.5, 0.54), scale: 4.5 };
+export const LINE = { slow: 0.3, hole: 0.34, rest: 0.4 };
 
 export const DISC_MID = C.clone().addScaledVector(DISC.up, R + DISC.under + DISC.edge);
 const DISC_SIDE = rotateDir(perpendicular(DISC.up), DISC.up, DISC.mark);
@@ -107,6 +109,15 @@ export const divot: Planet = {
       b.add(cup, f.g);
       return f;
     });
+
+    const landmark = flag(b.kit);
+    landmark.g.name = "divot-landmark";
+    landmark.g.scale.setScalar(LANDMARK.scale);
+    const landmarkSpot = on(C, R, LANDMARK.up);
+    orient(landmark.g, landmarkSpot, -0.1);
+    b.add(landmark.g);
+    const landmarkPole = 1.3 * LANDMARK.scale;
+    const landmarkBody = b.still(box(0.2, landmarkPole, 0.2), landmarkSpot.at.clone().addScaledVector(landmarkSpot.up, landmarkPole / 2), frame(landmarkSpot.up));
 
     const board = sign(b.kit);
     const gnome = figure(b.kit, "cream", "ink", 0.06);
@@ -213,10 +224,13 @@ export const divot: Planet = {
     const onDisc = () => sunk.slice(0, CUPS.length).every(Boolean);
     const live: Roll = { clearing: false, lost: 0 };
     let putts = 0;
+    let rolling = false;
+    let still = 0;
     let sinking = -1;
     let back = -1;
     const home = () => {
       back = -1;
+      rolling = false;
       live.clearing = false;
       ball.teleport((onDisc() ? discTee() : teeSpot()).at, ball.quaternion);
       ball.velocity.set(0, 0, 0);
@@ -254,6 +268,8 @@ export const divot: Planet = {
       ball.wake();
       launch(speed, aim, ball.velocity);
       struckT = 0;
+      rolling = true;
+      still = 0;
       if (speed === HIT.spin) putts++;
       b.note(`divot:hit:${speed === HIT.pound ? "drive" : "putt"}`);
     };
@@ -360,12 +376,16 @@ export const divot: Planet = {
         mesh.visible = true;
       }
       const r = roll(ball, live, h);
+      if (rolling) {
+        still = ball.velocity.length() < LINE.slow ? still + h : 0;
+        rolling = still < LINE.rest;
+      }
       if (r === ROLL.lost) comeBack();
       else if (r >= 0) sink(r);
     });
     b.reset(home);
 
-    const putt = createPutt({ world: b.world, ball, solids: [planet.body, plate.body, postBody, ...walls], gate, gateAt, gateQ, lift: gateLift, period: GATE.period, near: gateDown.clone().addScaledVector(cup1.up, (GATE.wall + sag) / 2), reach: new Vector3(GATE.width / 2, GATE.wall + sag / 2, 0.08), roll });
+    const putt = createPutt({ world: b.world, ball, solids: [planet.body, plate.body, postBody, landmarkBody, ...walls], gate, gateAt, gateQ, lift: gateLift, period: GATE.period, near: gateDown.clone().addScaledVector(cup1.up, (GATE.wall + sag) / 2), reach: new Vector3(GATE.width / 2, GATE.wall + sag / 2, 0.08), roll });
     const line = createPuttView();
     b.add(line.group);
     b.dispose(line.dispose);
@@ -382,7 +402,10 @@ export const divot: Planet = {
       hideLine();
     });
     b.ghost(() => shown);
-    const drawLine = () => {
+    const rollWatch = { at: mesh.position, ahead: ball.velocity };
+    const aimWatch = { at: mesh.position, ahead: heading };
+    b.watch(() => (rolling ? rollWatch : shown ? aimWatch : null));
+    const drawLine = (eye: Vector3) => {
       if (sinking >= 0 || back >= 0 || ball.velocity.lengthSq() > LINE.slow ** 2 || !ready()) return hideLine();
       const started = performance.now();
       launch(HIT.spin, b.character.heading(heading), shot);
@@ -391,7 +414,7 @@ export const divot: Planet = {
       const path = putt.path;
       if (path) {
         const cup = putt.cup >= 0 ? cupSpot(putt.cup) : null;
-        line.show(path, cup && { at: cup.at.addScaledVector(cup.up, 0.03), up: cup.up, radius: LINE.hole });
+        line.show(path, cup && { at: cup.at.addScaledVector(cup.up, 0.03), up: cup.up, radius: LINE.hole }, eye, GLOBE);
       } else line.hide();
       shown = !!path;
       const ms = performance.now() - started;
@@ -404,7 +427,7 @@ export const divot: Planet = {
     };
     const to = new Vector3();
     const UP = new Vector3(0, 1, 0);
-    b.frame((dt, t) => {
+    b.frame((dt, t, eye) => {
       for (const x of motes) {
         const k = b.reduced ? x.phase : (x.phase + t / CUE.fall) % 1;
         x.m.visible = !sunk[CUPS.length];
@@ -432,6 +455,7 @@ export const divot: Planet = {
       }
       const lit = lampsLit(now, lamps.length);
       lamps.forEach((l, k) => (l.visible = !sunk[1] && k < lit));
+      landmark.cloth.rotation.y = b.reduced ? 0 : Math.sin(t * 1.3) * 0.2;
       flags.forEach((f, i) => {
         f.cloth.rotation.y = b.reduced ? 0 : Math.sin(t * 2 + i) * 0.25;
         f.cloth.scale.setScalar(sunk[i] ? 1.25 : 1);
@@ -439,7 +463,7 @@ export const divot: Planet = {
       });
       if (sinking >= 0) mesh.scale.setScalar(Math.max(0.01, 1 - sinking * 2));
       else mesh.scale.setScalar(1);
-      drawLine();
+      drawLine(eye);
     });
     const lineStatus = () => {
       const path = shown ? putt.path : null;
@@ -454,6 +478,6 @@ export const divot: Planet = {
         divotLinePeakSteps: cost.at,
       };
     };
-    b.status(() => ({ divotSunk: sunk.filter(Boolean).length, divotBall: ball.position.distanceTo(C) - R, divotGate: gateShut(now), divotAt: ball.position.toArray().map((x) => x.toFixed(2)).join(" "), divotCups: sunk.map(Number).join(""), divotBack: back >= 0 ? 1 : 0, divotPutts: putts, divotGold: flags.filter((f) => f.cloth.material === b.kit.glow("gold")).length, ...lineStatus() }));
+    b.status(() => ({ divotSunk: sunk.filter(Boolean).length, divotBall: ball.position.distanceTo(C) - R, divotGate: gateShut(now), divotAt: ball.position.toArray().map((x) => x.toFixed(2)).join(" "), divotCups: sunk.map(Number).join(""), divotBack: back >= 0 ? 1 : 0, divotPutts: putts, divotWatch: rolling ? "roll" : shown ? "aim" : "", divotGold: flags.filter((f) => f.cloth.material === b.kit.glow("gold")).length, ...lineStatus() }));
   },
 };

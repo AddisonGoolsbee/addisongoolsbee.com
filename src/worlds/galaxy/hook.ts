@@ -209,7 +209,10 @@ export function createHook(o: HookOptions) {
     inView(p: number[]) {
       const at = new Vector3(p[0], p[1], p[2]);
       o.camera.updateMatrixWorld();
-      return { frame: new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(o.camera.projectionMatrix, o.camera.matrixWorldInverse)).containsPoint(at), clear: sees(at) };
+      const to = at.clone().sub(o.camera.position);
+      const d = to.length();
+      const hit = world.raycast(o.camera.position, to.divideScalar(d), d, (b) => b !== character.body && b !== character.legs && b.kind !== "dynamic");
+      return { frame: new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(o.camera.projectionMatrix, o.camera.matrixWorldInverse)).containsPoint(at), clear: sees(at), camera: !hit || hit.distance > d - 0.3 };
     },
     named(name: string) {
       o.scene.updateMatrixWorld(true);

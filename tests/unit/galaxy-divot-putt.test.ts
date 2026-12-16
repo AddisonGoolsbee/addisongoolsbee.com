@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, type Object3D, Quaternion, Vector3 } from "three";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Box3, Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, type Object3D, Quaternion, Vector3 } from "three";
 import { CharacterController, Moves, World, type MoveInput } from "../../src/engine/physics3d";
 import { Look } from "../../src/engine/look";
 import type { Interact } from "../../src/engine/interact";
@@ -10,9 +10,12 @@ import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { DISC, GATE, boardPad, cupSpot, discLanding, discTee, signSpot, standSpot, underDisc } from "../../src/worlds/galaxy/planets/divot";
 import { DIVOT } from "../../src/worlds/galaxy/layout";
-import { PUTT, createPuttView } from "../../src/worlds/galaxy/planets/divot-putt";
+import { PUTT, clock, createPuttView } from "../../src/worlds/galaxy/planets/divot-putt";
 import { createArcView } from "../../src/worlds/galaxy/throw";
+import { RIG, watchSeat } from "../../src/worlds/galaxy/rig";
 import { palette } from "../../src/palette";
+import { RADII, pebbleCenters } from "../../src/worlds/galaxy/planets/pebbles";
+import { beside, facing } from "../../src/worlds/galaxy/kit/place";
 
 function setup(steps = 1, pieces: string[] = []) {
   const world = new World({ gravity: [] });
@@ -23,12 +26,22 @@ function setup(steps = 1, pieces: string[] = []) {
   const ball = world.bodies.find((b) => b.name === "divot-ball")!;
   const idle: MoveInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
   const eye = new Vector3();
+  const up = new Vector3();
+  const ahead = new Vector3();
+  const view = { from: null as ((eye: Vector3) => Vector3) | null };
+  const camera = (out: Vector3) => {
+    if (view.from) return view.from(out);
+    const w = runtime.watch;
+    if (!w) return out.copy(character.feet).addScaledVector(character.up, 1.3).addScaledVector(character.heading(ahead), -RIG.distance);
+    world.gravityAt(w.at, up).negate().normalize();
+    return watchSeat(w.at, up, ahead.copy(w.ahead).projectOnPlane(up).normalize(), out);
+  };
   const tick = (i: Partial<MoveInput> = {}, n = 1) => {
     for (let k = 0; k < n; k++) {
       character.input = { ...idle, ...i };
       moves.input(character.input);
       for (let j = 0; j < steps; j++) world.fixedStep();
-      runtime.frame(steps / 60, eye);
+      runtime.frame(steps / 60, camera(eye));
     }
   };
   const status = () => runtime.status();
@@ -47,7 +60,8 @@ function setup(steps = 1, pieces: string[] = []) {
     const line = scene.getObjectByName("putt-line")!;
     return line.visible && (dots().length > 0 || line.children.some((o) => o !== strip() && o.visible));
   };
-  return { world, scene, character, runtime, ball, tick, status, dots, shown, strip };
+  const ring = () => scene.getObjectByName("putt-line")!.children.find((o) => o !== strip())!;
+  return { world, scene, character, runtime, ball, tick, status, dots, shown, strip, ring, eye, view };
 }
 
 type S = ReturnType<typeof setup>;
@@ -98,6 +112,14 @@ const sideways = (s: S, a: number) => {
 };
 
 describe("Divot's putt line", () => {
+  const wall = clock.now;
+  beforeAll(() => {
+    clock.now = () => 0;
+  });
+  afterAll(() => {
+    clock.now = wall;
+  });
+
   it("ends where a putt on open ground stops", () => {
     for (const a of [1.2, -1.6, 3.0]) {
       const s = setup();
@@ -345,6 +367,78 @@ describe("Divot's putt line", () => {
       }
       expect(shown, `${deg} deg`).toBeGreaterThan(225);
     }
+  });
+
+  it("draws the roll on the ground from the ball and stops it at the planet's horizon, so it never shows through the planet as an arc, from every side of the ball (B091)", () => {
+    const C = DIVOT.center;
+    const hiddenBy = (eye: Vector3, p: Vector3) => {
+      const ray = p.clone().sub(eye);
+      const k = C.clone().sub(eye).dot(ray) / ray.lengthSq();
+      return k > 0 && k < 1 && eye.clone().addScaledVector(ray, k).distanceTo(C) < DIVOT.radius - 0.1;
+    };
+    let cut = 0;
+    for (const side of [0, 90, 180, -90])
+      for (const turn of [0, 90, 180, -90]) {
+        const s = setup();
+        const ball = s.ball.position.clone();
+        const up = ball.clone().sub(C).normalize();
+        const toCup = cupSpot(0).at.sub(ball).projectOnPlane(up).normalize();
+        const at = ball.clone().addScaledVector(rotateDir(toCup, up, (side * Math.PI) / 180), 0.8).sub(C).setLength(DIVOT.radius).add(C);
+        s.runtime.land({ at, up: at.clone().sub(C).normalize() });
+        s.tick({}, 30);
+        const c = s.character;
+        const d = rotateDir(toCup, up, (turn * Math.PI) / 180);
+        c.yaw = Math.atan2(c.forward.clone().cross(d).dot(c.up), c.forward.dot(d));
+        s.tick({}, 30);
+        const heading = c.heading(new Vector3());
+        const across = heading.clone().cross(c.up);
+        const high = c.feet.clone().addScaledVector(up, 40);
+        s.view.from = (e) => e.copy(high);
+        s.tick({}, 2);
+        const whole = s.dots().length;
+        s.view.from = null;
+        s.tick({}, 2);
+        const views: [string, (eye: Vector3) => Vector3][] = [
+          ["watching the ball", (e) => e.copy(s.eye)],
+          ["beside the line", (e) => e.copy(c.feet).addScaledVector(c.up, 2).addScaledVector(across, 5)],
+          ["beside the other side", (e) => e.copy(c.feet).addScaledVector(c.up, 2).addScaledVector(across, -5)],
+          ["behind the gnome", (e) => e.copy(c.feet).addScaledVector(c.up, 1.3).addScaledVector(heading, -RIG.distance)],
+        ];
+        for (const [name, from] of views) {
+          const eye = from(new Vector3());
+          s.view.from = (e) => e.copy(eye);
+          s.tick({}, 2);
+          const pose = `stood at ${side} deg, facing ${turn} deg, seen ${name}`;
+          const dots = s.dots();
+          if (name === "watching the ball") expect(dots.length, pose).toBeGreaterThan(3);
+          if (dots.length) expect(dots[0].distanceTo(ball), pose).toBeLessThan(0.6);
+          for (const p of dots) {
+            expect(p.distanceTo(C) - DIVOT.radius, pose).toBeLessThan(0.1);
+            expect(hiddenBy(eye, p), pose).toBe(false);
+          }
+          if (s.ring().visible) expect(hiddenBy(eye, s.ring().position), pose).toBe(false);
+          if (dots.length < whole) cut++;
+        }
+      }
+    expect(cut, "some beside-ball views see the roll run over the horizon").toBeGreaterThan(0);
+  });
+
+  it("stands a pin flag on Divot tall enough to rise past its outline from the Pebbles pad that flies there, and clear of every cup, tee, pad and the sign", () => {
+    const s = setup();
+    const landmark = s.scene.getObjectByName("divot-landmark")!;
+    s.scene.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(landmark);
+    const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => new Vector3(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z));
+    const tip = corners.reduce((a, b) => (b.distanceTo(DIVOT.center) > a.distanceTo(DIVOT.center) ? b : a));
+    expect(tip.distanceTo(DIVOT.center) - DIVOT.radius).toBeGreaterThan(3.5);
+    const tc = pebbleCenters()[2];
+    const pad = beside(tc, RADII[2], facing(tc, DIVOT.center, 0.6), 1.2);
+    const eye = pad.at.clone().addScaledVector(pad.up, 1.5);
+    const outline = Math.asin(DIVOT.radius / eye.distanceTo(DIVOT.center));
+    const off = tip.clone().sub(eye).angleTo(DIVOT.center.clone().sub(eye));
+    expect(off / outline).toBeGreaterThan(1.4);
+    const foot = landmark.getWorldPosition(new Vector3());
+    for (const [name, at] of [["tee", standSpot().at], ["cup 1", cupSpot(0).at], ["cup 2", cupSpot(1).at], ["sign", signSpot().at], ["disc pad", boardPad().at], ["under the disc", underDisc().at], ["Pebbles arrival", s.runtime.spotOf("divot:pebbles").at], ["Wick arrival", s.runtime.spotOf("divot:wick").at]] as const) expect(foot.distanceTo(at), name).toBeGreaterThan(4);
   });
 
   it("fades the gnome while the line is up and lets go when you walk away", () => {
