@@ -957,6 +957,7 @@ test.describe("the moon", () => {
       await withinFrames(page, seconds(60), "mode", "play");
       await withinFrames(page, seconds(20), "grounded", "true");
       expect(await page.evaluate(() => !!document.pointerLockElement)).toBe(false);
+      await touchControlsUp(page);
       const cdp = await page.context().newCDPSession(page);
       const finger = (type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ id: 3, x, y }] });
       await finger("touchStart", 80, 700);
