@@ -1,6 +1,7 @@
 import { test, expect } from "../support/fixtures";
 import { DEFAULT_NAME, nameEl } from "../support/site";
 import { linePeak, watchLine } from "../support/lines";
+import { LONG, RIDE_FRAMES, STREAM_FRAMES, until, within } from "../support/realm";
 import type { Page } from "@playwright/test";
 
 type Point = [number, number, number];
@@ -511,17 +512,23 @@ test.describe("the moon", () => {
   });
 
   test("standing on the launch pad does nothing until you jump on it, and then it lifts you straight up into the galaxy without a cut", async ({ page }) => {
+    test.setTimeout(LONG);
     await recordHandoffs(page);
     await watchLine(page, "every lamp went out");
     await standAt(page, "pad");
     await expect(world(page)).toHaveAttribute("data-armed", "1");
-    await page.waitForFunction(() => window.__realm!.stats().ready.includes("galaxy"), null, { timeout: 60_000 });
+    await until(page, "the galaxy streams in", (s) => s.ready.includes("galaxy"), STREAM_FRAMES);
     await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
     await frames(page, 30);
     await expect(page).toHaveURL(/\/moon$/);
     await expect(world(page)).not.toHaveAttribute("data-found", /pad/);
     await page.evaluate(() => {
-      const w = window as unknown as { __arrived?: string };
+      const w = window as unknown as { __arrived?: string; __moonModes: string[] };
+      const moon = document.querySelector<HTMLElement>("[data-testid=moon-world]")!;
+      w.__moonModes = [moon.dataset.mode!];
+      new MutationObserver(() => {
+        if (moon.dataset.mode !== w.__moonModes.at(-1)) w.__moonModes.push(moon.dataset.mode!);
+      }).observe(moon, { attributes: true, attributeFilter: ["data-mode"] });
       const seen = new MutationObserver(() => {
         const g = document.querySelector<HTMLElement>("[data-testid=galaxy-world]");
         if (g?.dataset.mode !== "arrive" || !g.dataset.pos) return;
@@ -533,8 +540,8 @@ test.describe("the moon", () => {
     await page.keyboard.down("Space");
     await expect(world(page)).toHaveAttribute("data-found", /pad/);
     await page.keyboard.up("Space");
-    await expect(world(page)).toHaveAttribute("data-mode", "launch");
     await expect(page).toHaveURL(/\/galaxy$/, { timeout: 30_000 });
+    expect(await page.evaluate(() => (window as unknown as { __moonModes: string[] }).__moonModes), "the pad lifts you in launch, straight from play").toEqual(["play", "launch"]);
     const galaxy = page.getByTestId("galaxy-world");
     await expect(galaxy).toHaveAttribute("data-mode", "arrive");
     const feet = (await page.evaluate(() => (window as unknown as { __arrived: string }).__arrived)).split(" ").map(Number);
@@ -552,7 +559,7 @@ test.describe("the moon", () => {
     await expect(page.getByText("every lamp went out")).toBeVisible();
     await expect.poll(() => linePeak(page, "every lamp went out"), { timeout: 5_000 }).toBeGreaterThan(0.5);
     await expect(page.getByRole("heading", { name: "the shoal" })).toHaveCount(0);
-    await expect(galaxy).toHaveAttribute("data-mode", "play", { timeout: 60_000 });
+    await within(page, "you land on Wick and play", async () => (await galaxy.getAttribute("data-mode")) === "play", RIDE_FRAMES);
     await expect(galaxy).toHaveAttribute("data-planet", "wick");
   });
 
