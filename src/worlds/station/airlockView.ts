@@ -14,6 +14,7 @@ const CUE_FADE = 0.4;
 const HINT = 0.4;
 const NUDGE = { kick: 3.4, stiff: 70, damp: 7, flash: 1.2 };
 const SEAT = { within: 0.3, kick: 0.35, stiff: 160, damp: 14 };
+const JOLT = { kick: 3.2, stiff: 60, damp: 6, rattle: 0.6 };
 const BECKON = { every: 2.8, swing: 0.9, turn: 0.3, glow: 0.35 };
 const ARROW = { r0: 0.5, r1: 0.55, sweep: 1.15, head: 0.045, tip: 0.24, crawl: 0.3, fade: 3 };
 
@@ -224,7 +225,8 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   let leverTarget: number | null = null;
   let throwing = false;
   let rattle = 0;
-  let kick = 0;
+  const jolt = { x: 0, vel: 0 };
+  let lit = 0;
   const nudge = { x: 0, vel: 0, flash: 0 };
   const seat = { x: 0, vel: 0 };
   const wheelAt = wheel.position.x;
@@ -245,8 +247,8 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   };
   const pullLever = () => {
     if (steady(model)) return void (throwing = true);
-    kick = 0.22;
-    rattle = 0.45;
+    if (!hooks.calm) jolt.vel += JOLT.kick;
+    rattle = JOLT.rattle;
     hooks.play("deny");
     refuse();
   };
@@ -356,7 +358,7 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
         break;
       case "deny":
         hooks.play("deny");
-        rattle = 0.45;
+        rattle = JOLT.rattle;
         refuse();
         break;
       case "latch":
@@ -395,6 +397,12 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
     get nudge() {
       return nudge.x;
     },
+    get wheelLit() {
+      return lit;
+    },
+    get jolt() {
+      return jolt.x;
+    },
     get arrows() {
       return arrows.visible ? arrowMat.opacity : 0;
     },
@@ -432,8 +440,9 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       crawl.rotation.z = way() * (phase - 0.5) * ARROW.crawl;
       arrowMat.opacity = hint * (0.7 + 0.3 * Math.sin(phase * Math.PI));
       rattle = Math.max(0, rattle - dt);
-      kick *= Math.exp(-9 * dt);
-      leverPivot.rotation.x = LEVER_REST + (model.lever + kick) * LEVER_SWING + (hooks.calm ? 0 : Math.sin(time * 70) * 0.06 * rattle);
+      jolt.vel -= (JOLT.stiff * jolt.x + JOLT.damp * jolt.vel) * dt;
+      jolt.x += jolt.vel * dt;
+      leverPivot.rotation.x = LEVER_REST + (model.lever + jolt.x) * LEVER_SWING + (hooks.calm ? 0 : Math.sin(time * 40) * 0.12 * rattle);
       const k = 120;
       needleSpring.vel += (k * (model.pressure - needleSpring.value) - 7 * needleSpring.vel) * dt;
       needleSpring.value += needleSpring.vel * dt;
@@ -452,10 +461,13 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       underCue.material.opacity = low * (hooks.calm ? 1 : pulse);
       gaugeHalo.material.color.set(high ? "#ff2448" : "#4da3ff");
       gaugeHalo.material.opacity = Math.max(high, low) * (hooks.calm ? 1 : 0.7 + 0.3 * (1 - flash * high));
-      wheelGlow.visible = loose > 0;
-      (wheelGlow.material as THREE.MeshBasicMaterial).opacity = loose * (hooks.calm ? 0.7 : 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(time * 9)));
-      wheelGlow.scale.setScalar(hooks.calm ? 1 : 1 + 0.06 * loose * Math.sin(time * 9));
-      wheelMat.emissive.set("#ffcf3f").multiplyScalar(Math.max(loose * (hooks.calm ? 0.45 : 0.15 + 0.35 * (0.5 + 0.5 * Math.sin(time * 9))), beckon * BECKON.glow));
+      const starved = model.state === "stuck" && model.pressure < BAND[0] - EDGE;
+      lit = Math.max(loose, low, starved ? HINT : 0);
+      const throb = hooks.calm ? 1 : 0.5 + 0.5 * Math.sin(time * (lit > HINT ? 9 : 4));
+      wheelGlow.visible = lit > 0;
+      (wheelGlow.material as THREE.MeshBasicMaterial).opacity = lit * (hooks.calm ? 0.7 : 0.25 + 0.55 * throb);
+      wheelGlow.scale.setScalar(hooks.calm ? 1 : 1 + 0.06 * lit * throb);
+      wheelMat.emissive.set("#ffcf3f").multiplyScalar(Math.max(lit * (hooks.calm ? 0.45 : 0.15 + 0.35 * throb), beckon * BECKON.glow));
       bezelMat.emissive.set("#ff2448").multiplyScalar(0.8 * high);
       rimCue.material.opacity = high;
       bleed = model.state === "open" ? 0 : Math.max(high, shut(model) && model.pressure > BAND[1] + EDGE ? HINT : 0);
@@ -466,7 +478,7 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       reliefMat.emissive.set("#ffcf3f").multiplyScalar(bleed * (hooks.calm ? 0.45 : 0.15 + 0.35 * beat));
 
       const green = model.state === "equal" || model.state === "unbolting" || model.state === "open";
-      const blink = rattle > 0 ? Math.sin(time * 30) > 0 : green || Math.sin(time * 6) > 0;
+      const blink = rattle > 0 ? Math.sin(time * 30) > 0 : green || model.state === "stuck" || Math.sin(time * 6) > 0;
       lampColor.set(rattle > 0 ? "#ff4d6d" : green ? "#7fe283" : model.pressure > 0.05 ? "#ffcf3f" : "#ff4d6d");
       (lamp.material as THREE.MeshBasicMaterial).color.copy(lampColor).multiplyScalar(blink ? 1 : 0.25);
       lampHalo.material.color.copy(lampColor);
