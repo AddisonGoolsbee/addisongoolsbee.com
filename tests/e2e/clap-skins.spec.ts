@@ -109,8 +109,7 @@ const SIZES: [number, number][] = [
 ];
 const SHOTS = process.env.SKINS_SHOTS;
 
-test("at every screen size the mitten switch, the skin arrow and its name sit beside Clap, inside the card, clear of every line of text", { tag: "@realtime" }, async ({ page }) => {
-  test.setTimeout(90_000);
+test("at every screen size the mitten switch, the skin arrow and its name sit beside Clap, inside the card, clear of every line of text", async ({ page }) => {
   await from(page, 30_000, ["quiet-power-mittens"]);
   await openHome(page, "/", null);
   const next = page.getByTestId("clap-skin-next");

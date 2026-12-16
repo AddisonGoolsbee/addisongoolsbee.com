@@ -102,7 +102,6 @@ async function measurePostcard(page: Page): Promise<Fit> {
 
 for (const [w, h] of SIZES) {
   test(`every letter and the postcard fit on paper at ${w}x${h}`, async ({ page }) => {
-    test.setTimeout(60_000);
     await page.setViewportSize({ width: w, height: h });
     await page.goto("/");
     await page.waitForFunction(() => !!(window as any).__pocket?.item("neighbor-postcard"));

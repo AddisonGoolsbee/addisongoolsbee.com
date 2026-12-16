@@ -21,8 +21,7 @@ const centre = (page: Page) => [page.viewportSize()!.width / 2, page.viewportSiz
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test("the door holds you until it slides open, then the mittens wait for his whole welcome", async ({ page }) => {
-  test.setTimeout(150_000);
+test("the door holds you until it slides open, then the mittens wait for his whole welcome", { tag: "@realtime" }, async ({ page }) => {
   await page.addInitScript(() => {
     if (localStorage.getItem("pocket") !== null) return;
     const ids = ["neighbor-noise-complaint", "neighbor-cease-and-desist"];
