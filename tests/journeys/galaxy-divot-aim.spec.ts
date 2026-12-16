@@ -23,13 +23,11 @@ async function onScreen(page: Page, p: V) {
 
 function aimer(page: Page, play: Player, cups: V[]) {
   const look = async () => {
-    await play.sleep(100);
     let d = await data(page);
-    for (let same = 0, k = 0; same < 5 && k < 30; k++) {
-      await play.sleep(60);
-      const next = await data(page);
-      same = next.divotLine !== "part" && next.divotLineEnd === d.divotLineEnd && next.divotLine === d.divotLine ? same + 1 : 0;
-      d = next;
+    const f0 = Number(d.frame);
+    while (Number(d.frame) - f0 < 3 || (d.divotLine === "part" && Number(d.frame) - f0 < 120)) {
+      await play.sleep(16);
+      d = await data(page);
     }
     if (!d.divotLineEnd) return { score: Infinity, gold: false };
     const end = await onScreen(page, vec(d.divotLineEnd));
