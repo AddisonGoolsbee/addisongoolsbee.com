@@ -17,7 +17,7 @@ async function onTick(page: Page) {
   await wait(page, 0.8);
   await page.touchscreen.tap(195, 120);
   return (await page.evaluate(async () => {
-    const m = await import(/* @vite-ignore */ "/src/worlds/galaxy/planets/tick.ts");
+    const m = (await import("/src/worlds/galaxy/planets/tick.ts" as string)) as typeof import("../../src/worlds/galaxy/planets/tick");
     const s = m.TOWER.tiny[1];
     return { ball: s.at.clone().addScaledVector(s.up, 0.32).toArray(), on: m.TOWER.frame.spot(0.87, 0).at.toArray() };
   })) as { ball: P; on: P };
