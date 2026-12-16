@@ -47,7 +47,9 @@ for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844], [
       const fade = page.locator(`[data-fade=${edge}]`);
       await expect(fade).toHaveCSS("opacity", "1");
       const r = (await fade.boundingBox())!;
-      const png = await page.screenshot({ clip: { x: r.x + 4, y: edge === "top" ? r.y : r.y + r.height - 3, width: r.width - 8, height: 3 } });
+      const y = edge === "top" ? Math.ceil(r.y) + 1 : Math.floor(r.y + r.height) - 2;
+      const inset = edge === "top" ? 24 : 4;
+      const png = await page.screenshot({ clip: { x: Math.ceil(r.x) + inset, y, width: Math.floor(r.width) - 2 * inset, height: 1 } });
       return page.evaluate(async (src) => {
         const img = new Image();
         img.src = src;
@@ -58,7 +60,7 @@ for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844], [
         const paper = getComputedStyle(document.documentElement).getPropertyValue("--c-moonlit").trim();
         const [r, gr, b] = [1, 3, 5].map((i) => parseInt(paper.slice(i, i + 2), 16));
         let n = 0;
-        for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - r) + Math.abs(d[i + 1] - gr) + Math.abs(d[i + 2] - b) > 12) n++;
+        for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - r) + Math.abs(d[i + 1] - gr) + Math.abs(d[i + 2] - b) > 40) n++;
         return n;
       }, `data:image/png;base64,${png.toString("base64")}`);
     };

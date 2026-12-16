@@ -17,7 +17,7 @@ export default function ClapClock() {
         data-rate={shownClapRate().toFixed(1)}
         data-best={bestClapsPerSecond().toFixed(1)}
         aria-label="Clap Clock"
-        class={`text-xs sm:text-sm font-semibold tabular-nums mt-0.5 whitespace-nowrap ${crowdCheering() ? "text-gold-deep" : "text-muted/60"}`}
+        class={`text-xs sm:text-sm font-semibold tabular-nums whitespace-nowrap ${crowdCheering() ? "text-gold-deep" : "text-muted/60"}`}
       >
         <Stopwatch />
         <span class="inline-block min-w-[2.2em] text-right">{shownClapRate().toFixed(1)}</span>

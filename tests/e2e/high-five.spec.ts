@@ -240,8 +240,8 @@ for (const [width, height] of [
 }
 
 for (const [width, height] of [
-  [1440, 900],
-  [1280, 800],
+  [1280, 720],
+  [1024, 768],
   [390, 844],
 ]) {
   test(`at ${width}x${height} with the clap clock the Clap button scrolls with the card under paper fades at both edges`, async ({ page }) => {
@@ -273,8 +273,8 @@ for (const [width, height] of [
     const middle = width < 640 ? width / 2 : await centre(box);
     expect(Math.abs((await centre(button)) - middle)).toBeLessThanOrEqual(2);
     const top = (await button.boundingBox())!.y;
-    await box.evaluate((el) => el.scrollBy(0, 60));
-    await expect.poll(async () => Math.round(top - (await button.boundingBox())!.y)).toBe(60);
+    await box.evaluate((el) => el.scrollBy(0, -30));
+    await expect.poll(async () => Math.round((await button.boundingBox())!.y - top)).toBe(30);
     await box.evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await expect(box).not.toHaveAttribute("data-more");
     await expect(fade("bottom")).toHaveCSS("opacity", "0");

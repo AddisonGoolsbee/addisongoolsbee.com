@@ -78,7 +78,7 @@ export default function ClapSkins(props: { throwAt: (effect: EffectId, x: number
   const [hovered, setHovered] = createSignal<string | null>(null);
   const name = <T extends string>(options: readonly Option<T>[], id: T) => options.find((o) => o.id === id)!.name;
   return (
-    <div data-testid="clap-skins" data-sound={pickedSound()} data-effect={pickedEffect()} class="flex flex-col items-center gap-1.5 mt-3" classList={{ "animate-pop-in": skinsFresh() }}>
+    <div data-testid="clap-skins" data-sound={pickedSound()} data-effect={pickedEffect()} class="flex flex-col items-center gap-1" classList={{ "animate-pop-in": skinsFresh() }}>
       <Row<SoundId> label="Sound" kind="sound" options={SOUNDS} icons={SOUND_ICONS} picked={pickedSound} pick={pickSound} sample={(id) => playClap(id)} hover={setHovered} />
       <Row<EffectId>
         label="Effect"
