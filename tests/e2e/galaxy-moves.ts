@@ -26,12 +26,16 @@ const until = (page: Page, key: "t" | "frame", by: number) =>
 export const frame = (page: Page) => until(page, "frame", 1);
 export const wait = (page: Page, seconds: number) => until(page, "t", seconds);
 
+export const WALK = { cap: 20 };
+
 const walk = (page: Page, p: P, within: number, code: "KeyW" | "KeyS") =>
   page.evaluate(
-    ([p, within, code]) =>
-      new Promise<void>((done) => {
+    ([p, within, code, cap]) =>
+      new Promise<void>((done, fail) => {
         const w = window as unknown as { __galaxy: Probe; __look: LookHook };
         const press = (type: string) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
+        const clock = () => Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset.t);
+        const start = clock();
         let down = false;
         const step = () => {
           const at = w.__galaxy.where(p);
@@ -40,6 +44,10 @@ const walk = (page: Page, p: P, within: number, code: "KeyW" | "KeyS") =>
             if (down) press("keyup");
             return done();
           }
+          if (clock() - start > cap) {
+            if (down) press("keyup");
+            return fail(new Error(`${code === "KeyW" ? "walkTo" : "backOff"} [${p.map((c) => c.toFixed(1))}] within ${within} m gave up after ${cap} s of game time, still ${flat.toFixed(2)} m (ahead ${at.ahead}, right ${at.right}, above ${at.above})`));
+          }
           const yaw = Math.atan2(at.right, at.ahead);
           if (Math.abs(yaw) >= 0.03) w.__look.move(yaw / 0.0022, 0);
           if (down !== Math.abs(yaw) < 0.3) press((down = !down) ? "keydown" : "keyup");
@@ -47,7 +55,7 @@ const walk = (page: Page, p: P, within: number, code: "KeyW" | "KeyS") =>
         };
         step();
       }),
-    [p, within, code] as const,
+    [p, within, code, WALK.cap] as const,
   );
 
 const steer = (page: Page, fn: (g: Probe, look: LookHook, a: P) => boolean, arg: P, steps: number) =>

@@ -1,4 +1,4 @@
-import { Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Scene, Sphere, Vector3, type InstancedMesh, type Object3D } from "three";
+import { Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Scene, Sphere, Vector2, Vector3, type InstancedMesh, type Object3D } from "three";
 import type { Handoff } from "../../engine/handoff";
 import { CharacterController, Grabber, Moves, World, frameQuaternion, solveLaunch, type Body, type MoveInput } from "../../engine/physics3d";
 import { absolute, frameOf, relative, type EdgeId, type Pose, type Relative, type V3 } from "../../engine/portals";
@@ -451,7 +451,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     aim.updateMatrixWorld();
     throwAim.plan(throwing(), camera.position, aimWith(), aim.position, head, character.up);
     arcView.show(throwAim);
-    avatar.update(dt, world.alpha);
+    avatar.update(dt, world.alpha, throwing() ? aimWith() : null);
     avatar.root.visible = camera.position.distanceTo(eyeAt) > (blend >= 0 || homing !== null || shrink !== null ? 2 : 1.1);
     avatar.fade(dt, camera.position, [centre.copy(camera.position).addScaledVector(aimWith(), aim.far), interact.point], runtime.ghost);
     runtime.frame(dt, camera.position);
@@ -594,11 +594,22 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   };
 
   let saveT = 0;
+  const scratch = new Vector3();
   return {
     scene,
     clear: "#05070f",
     aim,
     feet: () => character.feet,
+    sight(ray) {
+      ray.origin.copy(camera.position);
+      return Math.max(0, scratch.subVectors(eyeAt, camera.position).dot(ray.direction));
+    },
+    offer() {
+      const bump = grabber.held ? null : runtime.bumped();
+      if (!bump) return null;
+      scratch.copy(bump.body.position).project(camera);
+      return { id: bump.id, screen: new Vector2(scratch.x, scratch.y) };
+    },
     intercept(source) {
       if (!grabber.held) return false;
       if (source !== "key") throwAim.fire();

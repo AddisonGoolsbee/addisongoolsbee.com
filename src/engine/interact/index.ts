@@ -1,4 +1,4 @@
-import { Plane, Raycaster, Vector2, Vector3, type Camera, type Intersection, type Material, type Object3D } from "three";
+import { Plane, Raycaster, Vector2, Vector3, type Camera, type Intersection, type Material, type Object3D, type Ray } from "three";
 import { handUse, inHand } from "../hand";
 import { LOOK, createCrosshair, onJump, onStick, takeTouch, typing, type Look } from "../look";
 import { REACH } from "../reach";
@@ -34,6 +34,13 @@ export interface InteractOptions {
   look: Look;
   intercept?: (source: Source) => boolean;
   quietCapture?: () => boolean;
+  sight?: (ray: Ray) => number;
+  offer?: () => Offer | null;
+}
+
+export interface Offer {
+  id: string;
+  screen: Vector2;
 }
 
 export type Source = "click" | "tap" | "key";
@@ -124,11 +131,24 @@ export function createInteract(o: InteractOptions) {
     return pickAt(ndc.set(centered ? 0 : o.look.aim.x, centered ? 0 : o.look.aim.y));
   };
 
+  let near: Vector2 | null = null;
+  const bumped = (): { target: Target; point: Vector3 } | null => {
+    near = null;
+    if (o.look.input !== "touch" || o.look.centered) return null;
+    const offer = o.offer?.();
+    const t = offer ? targets.get(offer.id) : undefined;
+    if (!offer || !t || !offered(t)) return null;
+    near = offer.screen;
+    return { target: t, point: t.object.getWorldPosition(new Vector3()) };
+  };
+
   const sight = new Raycaster();
   const centre = new Vector3();
   const pickAt = (at: Vector2, assist = true): { target: Target; point: Vector3 } | null => {
     ray.setFromCamera(at, o.camera);
-    ray.far = REACH;
+    const depth = o.sight?.(ray.ray) ?? 0;
+    if (at.x === 0 && at.y === 0) ray.ray.origin.addScaledVector(ray.ray.direction, depth);
+    ray.far = at.x === 0 && at.y === 0 ? REACH : REACH + depth;
     const live = [...targets.values()].filter(offered);
     const owner = (hit: Intersection) => {
       let node: Object3D | null = hit.object;
@@ -153,7 +173,7 @@ export function createInteract(o: InteractOptions) {
       if (!t.assist || !seen(t.object)) continue;
       t.object.getWorldPosition(centre);
       const along = dir.copy(centre).sub(ray.ray.origin).dot(ray.ray.direction);
-      if (along <= 0 || along > REACH + t.assist || (direct && direct.at < along - t.assist)) continue;
+      if (along <= 0 || along > ray.far + t.assist || (direct && direct.at < along - t.assist)) continue;
       const off = ray.ray.distanceToPoint(centre) / t.assist;
       if (off > 1 || off >= score) continue;
       sight.set(ray.ray.origin, dir.copy(centre).sub(ray.ray.origin).normalize());
@@ -354,7 +374,7 @@ export function createInteract(o: InteractOptions) {
       if (onStick(e.pointerId) || tap.id >= 0) return;
       const r = o.surface.getBoundingClientRect();
       o.look.touchAim((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
-      const found = pick();
+      const found = pick() ?? bumped();
       hovered = found?.target ?? null;
       point = found?.point ?? null;
       if (held) return;
@@ -463,15 +483,17 @@ export function createInteract(o: InteractOptions) {
     update() {
       if (held && (o.look.paused || o.camera.getWorldPosition(hit).distanceTo(held.at) > held.reach)) letGo();
       if (!held) {
-        const found = pick();
+        near = null;
+        const found = pick() ?? bumped();
         hovered = found?.target ?? null;
         point = found?.point ?? null;
-      }
+      } else near = null;
       layer.dataset.hover = hovered?.id ?? "";
       layer.dataset.grip = held ? "1" : "";
       const touch = o.look.input === "touch" && !o.look.centered;
       if (held || touch) {
         if (held) project(held.at, ndc);
+        else if (near) ndc.copy(near);
         else ndc.set(o.look.aim.x, o.look.aim.y);
         const r = o.surface.getBoundingClientRect();
         crosshair.el.style.translate = `${(ndc.x * r.width) / 2}px ${(-ndc.y * r.height) / 2}px`;
@@ -486,6 +508,7 @@ export function createInteract(o: InteractOptions) {
         if (name.textContent !== label) name.textContent = label;
         if (keyed && key.textContent !== label) key.textContent = label;
         if (o.look.centered) placeName(0, 0);
+        else if (near) placeName(ndc.x, ndc.y);
         else placeName(o.look.aim.x, o.look.aim.y);
       }
     },

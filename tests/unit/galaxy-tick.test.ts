@@ -10,6 +10,7 @@ import { PLANETS } from "../../src/worlds/galaxy/planets";
 import type { Spot } from "../../src/worlds/galaxy/kit/types";
 import { on } from "../../src/worlds/galaxy/kit/place";
 import { CLOCK, TOWER } from "../../src/worlds/galaxy/planets/tick";
+import { offset } from "../../src/worlds/galaxy/planets/tick-gate";
 import { TICK } from "../../src/worlds/galaxy/layout";
 import { face, flag, leap, pound, run, setup, stand, tick, until, walk, type S } from "./galaxy-c-kit";
 
@@ -100,7 +101,8 @@ describe("Tick", () => {
     stand(s, "tick", { at: offset0(TOWER.gallery.at, 1.6), up: TOWER.axis.clone() });
     leap(s, TOWER.gallery.at, { high: true });
     expect(height(s)).toBeLessThan(CLOCK.gallery - 1);
-    stand(s, "tick", TOWER.gallery);
+    stand(s, "tick", { at: offset(TOWER.gallery, 1.1, 0, 0.6), up: TOWER.gallery.up });
+    expect(flag(s, "tickWall")).toBe(false);
     leap(s, TOWER.top.at, { high: true });
     expect(height(s)).toBeLessThan(CLOCK.gallery + 0.5);
   });
@@ -114,6 +116,33 @@ describe("Tick", () => {
     run(s, TOWER.window.wall + 1);
     expect(flag(s, "tickWall")).toBe(false);
     expect(height(s)).toBeGreaterThan(CLOCK.height - 0.3);
+  });
+
+  it("walks up the gallery side of the tower with W held, round the gallery's front edge onto it, then on up the wall to the crown", () => {
+    const s = setup();
+    const tiny = s.world.bodies.filter((b) => b.name === "tiny-planet")[0];
+    tiny.teleport(TOWER.wallPlate.at.clone().addScaledVector(TOWER.wallPlate.up, 0.4));
+    run(s, 1);
+    expect(flag(s, "tickWall")).toBe(true);
+    const out = new Vector3(0, 0, -1).applyQuaternion(TOWER.gallery.q);
+    const foot = TICK.center.clone().addScaledVector(TOWER.axis.clone().multiplyScalar(Math.cos(0.3)).addScaledVector(out, Math.sin(0.3)), TICK.radius);
+    stand(s, "tick", { at: foot, up: foot.clone().sub(TICK.center).normalize() });
+    face(s, TOWER.top.at);
+    const inv = TOWER.gallery.q.clone().invert();
+    let wall = false;
+    let gallery = false;
+    let crown = false;
+    for (let i = 0; i < 6 * 60 && !crown; i++) {
+      tick(s, { z: 1 });
+      const c = s.character;
+      const l = c.feet.clone().sub(TOWER.gallery.at).applyQuaternion(inv);
+      if (c.grounded && c.up.dot(out) > 0.9 && height(s) > 1) wall = true;
+      if (wall && c.grounded && c.up.dot(TOWER.axis) > 0.9 && Math.abs(l.x) < CLOCK.galleryHalf && l.y > -0.1 && l.y < 0.8 && -l.z < CLOCK.galleryHalf + 0.3) gallery = true;
+      if (gallery && height(s) > CLOCK.height - 0.3) crown = true;
+    }
+    expect({ wall, gallery, crown }).toEqual({ wall: true, gallery: true, crown: true });
+    expect(walk(s, TOWER.top.at, 0.8, 4)).toBe(true);
+    expect(s.lit.has("tick")).toBe(true);
   });
 
   it("holds the wall as floor for as long as a tiny planet sits on the gallery plate", () => {

@@ -13,6 +13,7 @@ export const LOST = 1.4;
 export const FAR = 420;
 export const ON_BLOOM = 0.95;
 export const OFF_BLOOM = ON_BLOOM + 0.3;
+export const BUMP = { hold: 2 };
 const SETTLE = 2.5;
 const TOUCH = 1.05;
 export const JUG_ASSIST = 1.3;
@@ -86,6 +87,8 @@ export function* buildRuntime(o: RuntimeOptions) {
   const byId = new Map(o.planets.map((p) => [p.id, p]));
 
   let t = 0;
+  const looseIds = new Map<Body, string>();
+  let bump: { body: Body; at: number } | null = null;
   let current = "space";
   let last = o.planets[0].id;
   let checkpoint: Record<string, string> = {};
@@ -201,6 +204,7 @@ export function* buildRuntime(o: RuntimeOptions) {
         return jug;
       },
       loose(body, object, label) {
+        looseIds.set(body, `${planet.id}:${label}-${body.id}`);
         offs.push(o.interact.register({ id: `${planet.id}:${label}-${body.id}`, label, object, assist: 0.7, enabled: () => !body.held, within: () => o.reaches(body), act: () => o.grab(body) }));
       },
       target(tg: Target) {
@@ -436,6 +440,10 @@ export function* buildRuntime(o: RuntimeOptions) {
 
   const step = (h: number) => {
     t += h;
+    for (const m of world.contacts(character.body).concat(world.contacts(character.legs))) {
+      const other = m.a === character.body || m.a === character.legs ? m.b : m.a;
+      if (looseIds.has(other)) bump = { body: other, at: t };
+    }
     const p = character.body.position;
     current = ownerAt(p);
     if (current !== "space" && character.grounded) last = current;
@@ -581,6 +589,9 @@ export function* buildRuntime(o: RuntimeOptions) {
     planets: byId,
     get t() {
       return t;
+    },
+    bumped() {
+      return bump && t - bump.at < BUMP.hold && !bump.body.held && o.reaches(bump.body) ? { id: looseIds.get(bump.body)!, body: bump.body } : null;
     },
     get current() {
       return current;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BoxGeometry, BufferGeometry, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, PerspectiveCamera, Points, PointsMaterial, Scene, Sprite, SpriteMaterial, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, PerspectiveCamera, Points, PointsMaterial, Scene, Sprite, SpriteMaterial, Vector3, type Ray } from "three";
 import { onHandUse } from "../../src/engine/hand";
 import { createInteract, type Grip, type Interact, type InteractOptions } from "../../src/engine/interact";
 import { Controls, Look, createTouchControls } from "../../src/engine/look";
@@ -630,6 +630,24 @@ describe("interact", () => {
     expect(b.look.aim.x).toBeGreaterThan(0);
     b.interact.release();
     expect(b.look.aim).toEqual({ x: 0, y: 0 });
+  });
+
+  it("on touch, a tap picks a thing beside the player and nearer than his eye, while the crosshair still starts at the eye", () => {
+    const eye = new Vector3(0, 0, -3);
+    const sight = (r: Ray) => Math.max(0, eye.clone().sub(r.origin).dot(r.direction));
+    const { interact, crate, look, surface, camera } = scene({ sight }, new Vector3(0.8, 0, -1.5));
+    look.locked = false;
+    const acted: string[] = [];
+    interact.register({ id: "crate", label: "Crate", object: crate, act: () => acted.push("crate") });
+    const p = crate.position.clone().project(camera);
+    const [x, y] = [((p.x + 1) / 2) * SIZE, ((1 - p.y) / 2) * SIZE];
+    touch(surface, "pointerdown", x, y, 0);
+    touch(window, "pointerup", x, y, 100);
+    expect(acted).toEqual(["crate"]);
+    const centred = scene({ sight }, new Vector3(0, 0, -2));
+    centred.interact.register({ id: "near", object: centred.crate, act: () => undefined });
+    centred.interact.update();
+    expect(centred.interact.hovered).toBeNull();
   });
 
   it("on touch, shows an aim point and the name under it: at the finger while it is down, at the centre after", () => {

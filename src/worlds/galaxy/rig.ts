@@ -1,8 +1,8 @@
 import { Quaternion, Vector3, type PerspectiveCamera } from "three";
-import { frameQuaternion, type Body, type CharacterController, type World } from "../../engine/physics3d";
+import { cast, frameQuaternion, type Body, type CharacterController, type World } from "../../engine/physics3d";
 import type { Look } from "../../engine/look";
 
-export const RIG = { distance: 5.4, flight: 8.5, height: 0.35, near: 0.9, rate: 7, fov: 62, sprint: 6, flightFov: 8, side: 0.9, rise: 0.3, ease: 0.25, clear: 0.12 };
+export const RIG = { distance: 5.4, flight: 8.5, height: 0.35, near: 0.9, rate: 7, fov: 62, sprint: 6, flightFov: 8, side: 0.9, rise: 0.3, ease: 0.25, clear: 0.12, ball: 0.2 };
 
 const Y = new Vector3(0, 1, 0);
 const XAXIS = new Vector3(1, 0, 0);
@@ -26,6 +26,7 @@ export function createRig(camera: PerspectiveCamera, character: CharacterControl
   let distance = RIG.distance;
   let fov = RIG.fov;
   let shoulder = 0;
+  let pull: number = RIG.distance;
   const mine = (b: Body) => b !== character.body && b !== character.legs && b.kind !== "dynamic";
 
   const update = (dt: number, o: { alpha: number; fov: number; flying: boolean; sprinting: boolean; reduced: boolean; snap?: boolean; shoulder?: boolean }) => {
@@ -68,6 +69,15 @@ export function createRig(camera: PerspectiveCamera, character: CharacterControl
       world.clearance(want, RIG.clear, mine, pushed);
       offset.add(pushed.sub(want));
       want.add(pushed);
+    }
+    line.subVectors(want, character.eye(o.alpha, eye));
+    const span = line.length();
+    if (span > 1e-6) {
+      line.divideScalar(span);
+      const t = cast(world, eye, line, span, RIG.ball, mine);
+      const free = t === null ? span : t;
+      pull = free < pull || o.snap ? free : pull + (free - pull) * Math.min(1, dt * 3);
+      if (pull < span) want.copy(eye).addScaledVector(line, pull);
     }
     camera.position.copy(want);
     camera.quaternion.copy(view);

@@ -5,7 +5,7 @@ import type { Kit } from "./kit/art";
 
 const quiet = (root: Object3D) => root.traverse((o) => ((o as Mesh).raycast = () => {}));
 
-export const GHOST = { opacity: 0.3, line: 0.12, ease: 0.15 };
+export const GHOST = { opacity: 0.3, line: 0.12, ease: 0.15, near: 2 };
 // The squash spring goes unstable above a 0.09 s step, so slow frames integrate it in steps of at most 1/30 s.
 const SQUASH_RATE = 30;
 
@@ -95,6 +95,8 @@ export function createAvatar(kit: Kit, character: CharacterController, moves: Mo
   const at = new Vector3();
   const q = new Quaternion();
   const flat = new Vector3();
+  const look = new Vector3();
+  const head = new Vector3();
   const squash = { x: 0, v: 0 };
   let spin = 0;
   let flip = 0;
@@ -113,7 +115,7 @@ export function createAvatar(kit: Kit, character: CharacterController, moves: Mo
     if (e.kind === "kick") facing.copy(e.normal);
   });
 
-  const update = (dt: number, alpha: number) => {
+  const update = (dt: number, alpha: number, aim: Vector3 | null = null) => {
     time += dt;
     const c = character;
     at.lerpVectors(c.body.previous.position, c.body.position, alpha).addScaledVector(c.up, -c.ride);
@@ -121,7 +123,9 @@ export function createAvatar(kit: Kit, character: CharacterController, moves: Mo
     upS.lerp(c.up, Math.min(1, dt * 14)).normalize();
     flat.copy(c.body.velocity).projectOnPlane(upS);
     const speed = flat.length();
-    if (moves.state !== "kick" && speed > 0.6) facing.lerp(flat.normalize(), Math.min(1, dt * 12));
+    const ahead = aim ? look.copy(aim).projectOnPlane(upS) : null;
+    if (ahead && ahead.lengthSq() > 1e-4) facing.lerp(ahead.normalize(), Math.min(1, dt * 12));
+    else if (moves.state !== "kick" && speed > 0.6) facing.lerp(flat.normalize(), Math.min(1, dt * 12));
     facing.projectOnPlane(upS);
     if (facing.lengthSq() < 1e-6) c.heading(facing);
     facing.normalize();
@@ -175,7 +179,8 @@ export function createAvatar(kit: Kit, character: CharacterController, moves: Mo
   const fade = (dt: number, from: Vector3, targets: (Vector3 | null)[], force: boolean) => {
     root.updateMatrixWorld(true);
     for (const s of shell) pose.localToWorld(s.at.copy(s.local));
-    const hidden = root.visible && (force || targets.some((t) => !!t && covers(from, t)));
+    const close = from.distanceTo(character.eye(1, head)) < GHOST.near;
+    const hidden = root.visible && (force || close || targets.some((t) => !!t && covers(from, t)));
     const goal = hidden ? 1 : 0;
     const ease = (x: number, to: number) => (reduced ? to : x + Math.sign(to - x) * Math.min(Math.abs(to - x), dt / GHOST.ease));
     ghost = ease(ghost, goal);
