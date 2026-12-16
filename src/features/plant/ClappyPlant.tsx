@@ -13,11 +13,11 @@ import { createMoonRenderer, type Body } from "../moon/renderer";
 import { entranceEnd, LEAF_OPEN, potPose, REST, stemHeight } from "./entrance";
 import { clearFx, dewdrop, noteMark, paperPlane } from "./fx";
 import { eventTris, isSeed, leafBase, POT, potMesh, SECTION, SEED_Y, SEEDS, sectionTris, tipStart, tipTris, toMesh, type Hit, type Open } from "./mesh";
-import { FLOWER_AT, heightAt, leaf, leafY, leavesAt, setStemRoute, stemAt } from "./model";
+import { FLOWER_AT, heightAt, leaf, leafY, leavesAt } from "./model";
 import { center, pick, toScreen, type View } from "./pick";
 import { leafPerches, setPlantPerches } from "./perches";
-import { plantBoxes, plantSpot, potRight, type Spot } from "./spot";
-import { setPlantRoom } from "./bounds";
+import { plantBoxes, plantSpot, potRight } from "./spot";
+import { setPlantRoom, type Box } from "./bounds";
 import { onPlantSongPlayed } from "./greenThumb";
 import { degree, leafStep, PLANT_TUNE, SEED_STEPS, SONG_GAP, songEar } from "./song";
 
@@ -33,6 +33,7 @@ const AGAIN = 7000;
 const GREETS = 3;
 const RETRY = 500;
 const NOTE_CLEAR = 16;
+const GLIDE = 16;
 const COVER = "button,a,input,textarea,select,label,summary,[role=button],[contenteditable],[data-testid=blurb],[data-hat-plane] *,nav";
 
 interface Act {
@@ -137,8 +138,6 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     let vh = 0;
     let right = potRight(0, 1);
     let fit = 1;
-    let route = "";
-    let start = 0;
     let ground = 0;
     let bottom = 0;
     let lifted = 0;
@@ -153,7 +152,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       layer.style.width = `${w}px`;
       layer.style.height = `${vh}px`;
       gl.resize(w, dpr, vh);
-      dirty = true;
+      stale = dirty = true;
     };
 
     const reach = () => vh - bottom + 40;
@@ -199,6 +198,9 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     };
     let tipKey = "";
     const rebuildTip = () => {
+      const key = [shown, drawn(), pop.x, bloom, flowerAct, entry?.t, [...unfurling].join(), [...acts.keys()].join()].join("|");
+      if (key === tipKey) return;
+      tipKey = key;
       const open = new Map([...opening(), ...[...unfurling].map(([k, t]) => [k, grown(t)] as const)]);
       const flower = flowerPose();
       const key = JSON.stringify([shown, drawn(), [...open], pop.x, flower, [...acts.keys()]]);
@@ -221,31 +223,28 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       const el = document.querySelector("[data-testid=backstage-corner]");
       return el ? Math.round(window.innerWidth - el.getBoundingClientRect().left) : 0;
     };
+    let stale = true;
+    let box: Box | null = null;
+    let corner = 0;
     let asked = "";
-    let placed: { scene: string; spot: Spot } | null = null;
     const place = () => {
-      const box = card();
-      const corner = taken();
-      const scene = JSON.stringify([window.innerWidth, vh, ground, corner, box && [box.left, box.top, box.right, box.bottom].map(Math.round)]);
-      const ask = JSON.stringify([scene, leaves, target]);
+      if (stale) {
+        box = card();
+        corner = taken();
+        stale = false;
+      }
+      const ask = JSON.stringify([window.innerWidth, vh, ground, corner, box && [box.left, box.top, box.right, box.bottom].map(Math.round), leaves, target]);
       if (ask === asked) return;
       asked = ask;
-      const spot = plantSpot(window.innerWidth, vh, ground, leaves, target, box, corner, placed?.scene === scene ? placed.spot : null);
-      placed = { scene, spot };
+      const spot = plantSpot(window.innerWidth, vh, ground, corner);
       setPlantRoom({ plant: plantBoxes(window.innerWidth, vh, leaves, target, spot), card: box });
       right = spot.right;
       bottom = spot.bottom;
       fit = spot.fit;
-      start = box ? Math.max(0, vh - box.top) : 0;
-      const key = JSON.stringify(spot.route);
-      if (key === route) return;
-      route = key;
-      setStemRoute(spot.route);
-      sections.clear();
     };
     let watched: Element | null = null;
     const cardWatch = new ResizeObserver(() => {
-      dirty = true;
+      stale = dirty = true;
       wakeStage();
     });
     const onCardMove = (e: Event) => {
@@ -256,7 +255,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
         watched = el;
       }
       if (!el || !(e.target as Node).contains?.(el)) return;
-      dirty = true;
+      stale = dirty = true;
       wakeStage();
     };
 
@@ -298,11 +297,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
 
       const k = 2 / vh;
       const aspect = vh / w;
-      const vw = window.innerWidth;
-      const middle = Math.min(shown, Math.max(0, (climb - bottom + vh / 2) / fit));
-      const room = vw - Math.min(240, vw * 0.45) - (vw - right + stemAt(middle)[0] * fit);
-      const pan = Math.min(0, room) * Math.min(1, Math.max(0, climb - start) / 400);
-      const baseX = ((w - right + pan) / w) * 2 - 1;
+      const baseX = ((w - right) / w) * 2 - 1;
       const baseY = ((bottom - climb) / vh) * 2 - 1;
       const pivot = Math.max(0, (climb - bottom) / fit);
       const span = Math.min(Math.max(60, shown - pivot), vh / fit);
@@ -322,7 +317,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
         mesh: 0,
       };
       const bodies: Body[] = !fit ? [] : shown > 0 ? [pot, plant(1), ...near.map((j) => plant(2 + j)), ...[...acts.keys()].map((key) => plant(SLOT + key))] : [pot];
-      view = { x: window.innerWidth - right + pan, y: vh - bottom + climb, tilt: TILT, fit };
+      view = { x: window.innerWidth - right, y: vh - bottom + climb, tilt: TILT, fit };
       gl.draw(bodies);
       setPlantPerches(away() || entry || !fit ? [] : leafPerches(leaves, shown, (climb - bottom) / fit - 60, (climb - bottom + vh) / fit + 60, (p) => toScreen(view, p)));
       canvas.dataset.fit = fit.toFixed(3);
@@ -394,7 +389,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
         busy = dirty = true;
       }
       if (goal !== null) {
-        const next = climb + (goal - climb) * (1 - Math.exp(-dt * 10));
+        const next = climb + (goal - climb) * (1 - Math.exp(-dt * GLIDE));
         setClimb(Math.abs(goal - next) < 0.5 ? goal : next);
         if (climb === Math.min(most(), Math.max(0, goal))) goal = null;
         busy = true;
@@ -459,7 +454,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       on(
         () => keys().has("backstage"),
         () => {
-          dirty = true;
+          stale = dirty = true;
           wakeStage();
         },
         { defer: true },
@@ -627,6 +622,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
             }
             return null;
           },
+          stem: () => hits().filter((h) => h.part === "stem").flatMap((h) => h.pts.map((p) => toScreen(view, p))),
         },
       });
 
@@ -647,10 +643,20 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       eating = true;
       eat(e);
     };
+    let pointing = false;
+    const pointAt = (on: boolean) => {
+      if (on === pointing) return;
+      pointing = on;
+      const html = document.documentElement.style;
+      if (on) html.cursor = "pointer";
+      else if (html.cursor === "pointer") html.cursor = "";
+    };
     const onMove = (e: PointerEvent) => {
       if (down?.id === e.pointerId && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) down = null;
-      if (e.pointerType !== "mouse" || e.buttons || entry || blocked()) return;
+      if (e.pointerType !== "mouse" || e.buttons) return;
+      if (entry || blocked()) return pointAt(false);
       const hit = aim(e.clientX, e.clientY);
+      pointAt(hit !== null);
       const k = hit && hit !== "pot" && hit.part === "leaf" ? hit.k : null;
       if (k !== null && k !== hovered && !acts.get(k)?.swing) sway1(k, 0.1 * (side = -side));
       hovered = k;
@@ -664,6 +670,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     };
     const onSwallow = (e: Event) => {
       if (!eating) return;
+      if (e.type === "mousedown") e.preventDefault();
       if (e.type === "click") {
         eating = false;
         if (performance.now() > until) return;
@@ -672,9 +679,11 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     };
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || blocked() || scrollable(e, e.deltaY)) return;
-      goal = null;
       glide = 0;
-      setClimb(climb - e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? vh : 1));
+      const to = Math.min(most(), Math.max(0, (goal ?? climb) - e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? vh : 1)));
+      if (calm) return setClimb(to);
+      goal = to;
+      wakeStage();
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || blocked() || typing(e.target)) return;
@@ -754,9 +763,9 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       window.removeEventListener("resize", onResize);
       climb = 0;
       applyClimb();
+      pointAt(false);
       setPlantPerches([]);
       setPlantRoom(null);
-      setStemRoute(null);
       clearFx();
       gl.destroy();
     });

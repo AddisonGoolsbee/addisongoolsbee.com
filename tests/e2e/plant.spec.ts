@@ -138,6 +138,24 @@ test("tapping a leaf plays a note, tapping the pot rings it, and neither counts 
   await expect(plant(page)).toHaveAttribute("data-acting", "0", { timeout: 8000 });
 });
 
+test("the finger cursor shows over the plant, and double clicking a leaf selects no text", async ({ page }) => {
+  await from(page, 10_000);
+  await openHome(page);
+  const cursor = () => page.evaluate(() => document.documentElement.style.cursor);
+  const [lx, ly] = await point(page, "leaf", 2);
+  await page.mouse.move(lx - 400, ly);
+  expect(await cursor()).toBe("");
+  await page.mouse.move(lx, ly);
+  expect(await cursor()).toBe("pointer");
+  await page.mouse.dblclick(lx, ly);
+  expect(await page.evaluate(() => String(getSelection()))).toBe("");
+  await page.mouse.move(lx - 400, ly);
+  expect(await cursor()).toBe("");
+  const [px, py] = await point(page, "pot");
+  await page.mouse.move(px, py);
+  expect(await cursor()).toBe("pointer");
+});
+
 test("the dew leaf drops a splash, and the paper leaf folds into a plane and flies off", async ({ page }) => {
   await from(page, 10_000);
   await openHome(page);
