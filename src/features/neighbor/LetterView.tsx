@@ -4,6 +4,7 @@ import { borrowLook } from "../../engine/look/bind";
 import { sfx } from "../../engine/sound";
 import { pouchCorner } from "../../pocket/live";
 import { hideMessage } from "../../utils/message";
+import { FoldCorner } from "./FoldCorner";
 import type { Letter } from "./ids";
 import { LETTER_TEXT, type Block } from "./letters";
 import css from "./letter.css?inline";
@@ -16,23 +17,42 @@ const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 const SHOUTY = /^[A-Z][A-Z'’.,!?]+$/;
 
 function words(text: string): JSX.Element[] {
-  return text.split(/(\s+)/).map((w) => (SHOUTY.test(w) && w.replace(/[^A-Z]/g, "").length > 1 ? <strong class="font-extrabold">{w}</strong> : w));
+  return text.split(/(\s+)/).map((w) => (SHOUTY.test(w) && w.replace(/[^A-Z]/g, "").length > 1 ? <strong class="nb-loud">{w}</strong> : w));
+}
+
+const TORN = Array.from({ length: 41 }, (_, i) => {
+  const s = Math.sin(i * 78.233 + 1.7) * 43758.5;
+  return `${(i * 2.5).toFixed(1)}% ${(1 + (s - Math.floor(s)) * 6).toFixed(1)}px`;
+}).join(", ");
+const DOG = "var(--nb-dog)";
+const clipFor = (letter: Letter) => `polygon(${letter === "complaint" ? TORN : "0 0, 100% 0"}, 100% calc(100% - ${DOG}), calc(100% - ${DOG}) 100%, 0 100%)`;
+
+function Meta(props: { line: string }) {
+  const at = props.line.indexOf(": ");
+  return at < 0 ? (
+    <p class="nb-typed">{props.line}</p>
+  ) : (
+    <p class="nb-field">
+      <span class="nb-typed">{props.line.slice(0, at + 1)}</span>
+      <span class="nb-fill">{props.line.slice(at + 2)}</span>
+    </p>
+  );
 }
 
 function Body(props: { block: Block }) {
   const b = props.block;
   return (
     <Switch>
-      <Match when={b.kind === "date" && b}>{(d) => <p class="text-xs font-extrabold uppercase tracking-[0.08em] text-muted">{d().text}</p>}</Match>
-      <Match when={b.kind === "title" && b}>{(d) => <h2 class="font-display font-semibold text-3xl text-center tracking-wide">{d().text}</h2>}</Match>
+      <Match when={b.kind === "date" && b}>{(d) => <p class="nb-date">{d().text}</p>}</Match>
+      <Match when={b.kind === "title" && b}>{(d) => <h2 class="nb-title">{d().text}</h2>}</Match>
       <Match when={b.kind === "meta" && b}>
         {(d) => (
-          <div class="nb-meta text-sm leading-snug text-muted">
-            <For each={d().lines}>{(l) => <p>{l}</p>}</For>
+          <div class="nb-meta">
+            <For each={d().lines}>{(l) => <Meta line={l} />}</For>
           </div>
         )}
       </Match>
-      <Match when={b.kind === "p" && b}>{(d) => <p>{words(d().text)}</p>}</Match>
+      <Match when={b.kind === "p" && b}>{(d) => <p class="nb-p">{words(d().text)}</p>}</Match>
       <Match when={b.kind === "list" && b}>
         {(d) => (
           <ol class="nb-list">
@@ -40,20 +60,57 @@ function Body(props: { block: Block }) {
           </ol>
         )}
       </Match>
-      <Match when={b.kind === "shout" && b}>{(d) => <p class="nb-shout font-display font-semibold text-2xl text-center">{d().text}</p>}</Match>
+      <Match when={b.kind === "shout" && b}>{(d) => <p class="nb-shout">{d().text}</p>}</Match>
       <Match when={b.kind === "sign" && b}>
         {(d) => (
           <div class="nb-sign">
             <p>{d().lines[0]}</p>
-            <svg viewBox="0 0 160 44" class="nb-squiggle" aria-hidden="true">
-              <path d="M6 30 C 20 4, 30 40, 44 22 S 62 8, 70 26 S 92 40, 98 18 S 118 6, 126 28 C 132 38, 146 20, 154 14" />
-            </svg>
-            <p class="font-display font-semibold text-xl">{d().lines[1]}</p>
+            <p class="nb-name">
+              {d().lines[1]}
+              <svg viewBox="0 0 160 30" class="nb-squiggle" aria-hidden="true">
+                <path d="M4 18 C 30 26, 60 4, 84 14 S 128 24, 156 6" />
+              </svg>
+            </p>
           </div>
         )}
       </Match>
-      <Match when={b.kind === "ps" && b}>{(d) => <p class="text-sm text-muted">{d().text}</p>}</Match>
+      <Match when={b.kind === "ps" && b}>{(d) => <p class="nb-ps">{d().text}</p>}</Match>
     </Switch>
+  );
+}
+
+function Stamps(props: { word: string }) {
+  return (
+    <>
+      <span class="nb-stamp nb-stamp-1" aria-hidden="true">{props.word}</span>
+      <span class="nb-stamp nb-stamp-2" aria-hidden="true">{props.word}</span>
+      <span class="nb-stamp nb-stamp-3" aria-hidden="true">{props.word}</span>
+    </>
+  );
+}
+
+function Seal() {
+  const teeth = Array.from({ length: 24 }, (_, i) => {
+    const a = (i / 24) * Math.PI * 2;
+    const b = ((i + 0.5) / 24) * Math.PI * 2;
+    return `${i ? "L" : "M"}${(40 + Math.cos(a) * 37).toFixed(1)} ${(40 + Math.sin(a) * 37).toFixed(1)} L${(40 + Math.cos(b) * 32).toFixed(1)} ${(40 + Math.sin(b) * 32).toFixed(1)}`;
+  }).join(" ");
+  return (
+    <svg class="nb-seal" viewBox="0 0 80 80" aria-hidden="true">
+      <path d={`${teeth} Z`} class="nb-seal-edge" />
+      <circle cx="40" cy="40" r="24" class="nb-seal-ring" />
+      <path d="M46 28 A13 13 0 1 0 46 52 A10 10 0 1 1 46 28 Z" class="nb-seal-moon" />
+    </svg>
+  );
+}
+
+function Crest() {
+  return (
+    <svg class="nb-crest" viewBox="0 0 120 34" aria-hidden="true">
+      <path d="M8 17 H40 M80 17 H112" />
+      <path d="M66 6 A11 11 0 1 0 66 28 A8.5 8.5 0 1 1 66 6 Z" class="nb-crest-moon" />
+      <path d="M48 9 l1.6 3.4 3.6 .5 -2.6 2.5 .6 3.6 -3.2 -1.7 -3.2 1.7 .6 -3.6 -2.6 -2.5 3.6 -.5 Z" class="nb-crest-star" />
+    </svg>
   );
 }
 
@@ -68,9 +125,9 @@ function Envelope(props: { letter: Letter; phase: Phase }) {
       <g class="nb-env-flap" classList={{ "nb-env-flap-open": props.phase !== "envelope" }}>
         <path d="M10 14 L170 128 L330 14 Z" />
       </g>
-      <g class="nb-env-ink">
-        <text x="40" y="170" class="nb-env-to">{urgent ? "THE CLAPPER" : "TO THE LOUD ONE"}</text>
-        <text x="40" y="190" class="nb-env-addr">Earth (the noisy bit)</text>
+      <g class="nb-env-ink" classList={{ "nb-env-typed": urgent }}>
+        <text x="40" y="170" class="nb-env-to">{urgent ? "THE CLAPPER" : "To the loud one"}</text>
+        <text x="40" y="192" class="nb-env-addr">Earth (the noisy bit)</text>
       </g>
       <g transform="translate(262 30) rotate(6)">
         <rect class="nb-env-stamp" width="52" height="60" rx="4" />
@@ -105,7 +162,7 @@ function View(props: { letter: Letter; opening: Opening; close: () => void }) {
     const r = card.getBoundingClientRect();
     if (props.opening === "arrive" && corner) setFly({ x: corner.left + corner.width / 2 - (r.left + r.width / 2), y: corner.top + corner.height / 2 - (r.top + r.height / 2) });
     setPhase("fold");
-    later(620, props.close);
+    later(760, props.close);
   };
 
   onMount(() => {
@@ -152,17 +209,25 @@ function View(props: { letter: Letter; opening: Opening; close: () => void }) {
         tabindex="-1"
         role="dialog"
         aria-label={text.name}
-        class="nb-card paper rounded-3xl"
+        class={`nb-card nb-${props.letter}`}
         classList={{ "nb-card-hidden": phase() === "envelope" || phase() === "flap", "nb-card-rise": phase() === "rise", "nb-card-open": phase() === "open", "nb-card-fold": phase() === "fold" }}
-        style={fly() ? { "--fx": `${fly()!.x}px`, "--fy": `${fly()!.y}px` } : undefined}
+        style={{ "clip-path": clipFor(props.letter), ...(fly() ? { "--fx": `${fly()!.x}px`, "--fy": `${fly()!.y}px` } : {}) }}
         onClick={(e) => e.stopPropagation()}
       >
-        <button type="button" class="pill press nb-close w-9 h-9 grid place-items-center" data-testid="neighbor-letter-close" aria-label="Fold it up" onClick={close}>
-          ×
-        </button>
-        <div class="nb-text" classList={{ "nb-legal": props.letter === "cease" }}>
-          <For each={text.blocks}>{(b) => <Body block={b} />}</For>
+        <div class="nb-scroll" data-testid="neighbor-letter-paper">
+          <div class="nb-text">
+            <Show when={props.letter === "invite"}>
+              <Crest />
+            </Show>
+            <For each={text.blocks}>{(b) => <Body block={b} />}</For>
+            <Show when={props.letter === "cease"}>
+              <Stamps word={text.stamp} />
+              <Seal />
+            </Show>
+          </div>
         </div>
+        <i class="nb-crease" aria-hidden="true" />
+        <FoldCorner testid="neighbor-letter-close" label="Fold it up" word="fold" onFold={close} />
       </div>
     </div>
   );
@@ -193,4 +258,3 @@ export function showLetter(letter: Letter, opening: Opening, closed: () => void)
     host,
   );
 }
-
