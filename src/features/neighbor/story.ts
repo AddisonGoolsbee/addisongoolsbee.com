@@ -10,6 +10,7 @@ export interface Facts {
   heard: Talk[];
   knocks: number;
   open: boolean;
+  welcomed: boolean;
   moved: boolean;
 }
 
@@ -77,7 +78,8 @@ export function createStory(storage: StoryStorage, pocket: StoryPocket) {
       letters: (Object.keys(LETTERS) as Letter[]).filter((l) => pocket.found(LETTERS[l])),
       heard: s.heard,
       knocks: s.knocks,
-      open: pocket.found(MITTENS) || pocket.found(POSTCARD),
+      open: s.heard.includes("cease") || pocket.found(MITTENS) || pocket.found(POSTCARD),
+      welcomed: pocket.found(MITTENS),
       moved: pocket.found(POSTCARD),
     };
   };
@@ -86,11 +88,15 @@ export function createStory(storage: StoryStorage, pocket: StoryPocket) {
     facts,
     stage: () => stageOf(facts()),
     talk: () => talkFor(facts(), held()),
+    waiting: () => {
+      const f = facts();
+      return f.open && !f.welcomed && !f.moved;
+    },
+    welcome: () => pocket.give(MITTENS),
     finish(talk: Talk) {
       const s = read();
       const next: Saved = { v: 1, heard: s.heard.includes(talk) ? s.heard : [...s.heard, talk], knocks: s.knocks + (talk === "knock" ? 1 : 0) };
       storage.setItem(STORY_KEY, JSON.stringify(next));
-      if (talk === "cease") pocket.give(MITTENS);
     },
   };
 }

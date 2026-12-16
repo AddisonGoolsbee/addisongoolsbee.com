@@ -14,12 +14,14 @@ import {
   PointLight,
   Quaternion,
   Vector3,
+  type Texture,
 } from "three";
 import { box, type World } from "../../../engine/physics3d";
 import { color, faceted, hash, rock, stars, toon, withOutline } from "../../../engine/style";
 import { assemble, chamferBox, lathe, part, ring, rod, rgb, tube, type RGB } from "../../../engine/style/shapes";
 import { ramps } from "../../../palette";
-import { at, BED, DEG, DOOR, READING, ROOM, SAMPLER, SHELF, facing } from "./layout";
+import { at, BED, DEG, DOOR, HOOKS, READING, ROOM, SAMPLER, SHELF, facing } from "./layout";
+import { quietDays, readMonth } from "../days";
 import { canvasTexture, hand, ink } from "./text";
 import { mix } from "./tint";
 
@@ -324,36 +326,74 @@ function floorLamp() {
   return { body: assemble(p), shade };
 }
 
-function bookshelf() {
-  const wood = mix("gold-deep", "ink", 0.4);
-  const p: BufferGeometry[] = [];
-  const w = 1.2;
-  const h = 1.62;
-  const d = 0.3;
-  for (const x of [-w / 2, w / 2]) p.push(part(chamferBox(0.04, h, d, 0.01), wood, { at: [x, h / 2, 0] }));
-  for (let i = 0; i < 5; i++) p.push(part(chamferBox(w, 0.035, d, 0.008), wood, { at: [0, 0.02 + i * 0.39, 0] }));
-  p.push(part(chamferBox(w, h, 0.02, 0), mix("gold-deep", "ink", 0.6), { at: [0, h / 2, -d / 2 + 0.01] }));
-  const spines: RGB[] = [mix("turquoise", "ink", 0.2), mix("plum", "dusk", 0.4), mix("gold-lo", "gold-deep", 0.4), rgb("lagoon-deep"), mix("berry", "plum-deep", 0.5), mix("paper-dim", "muted", 0.3), mix("dusk", "turquoise", 0.4)];
+export const SHELF_SIZE = { w: 1.2, h: 1.62, d: 0.3, step: 0.39, board: 0.035 };
+const SPINES: RGB[] = [mix("turquoise", "ink", 0.2), mix("plum", "dusk", 0.4), mix("gold-lo", "gold-deep", 0.4), rgb("lagoon-deep"), mix("berry", "plum-deep", 0.5), mix("paper-dim", "muted", 0.3), mix("dusk", "turquoise", 0.4)];
+const LOOSE: Record<number, number> = { 1: 5, 3: 4 };
+
+export interface Book {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  d: number;
+  tint: RGB;
+  seed: number;
+  shelf: number;
+  loose: boolean;
+}
+
+export function shelfBooks(): Book[] {
+  const { w, step } = SHELF_SIZE;
+  const out: Book[] = [];
   for (let shelf = 0; shelf < 4; shelf++) {
     let x = -w / 2 + 0.05;
     const count = shelf === 2 ? 7 : 11;
     const heights = Array.from({ length: count }, (_, i) => 0.2 + 0.13 * hash(i, shelf, 7)).sort((a, b) => b - a);
     for (let i = 0; i < count; i++) {
       const bw = 0.04 + 0.025 * hash(i, shelf, 3);
-      const bh = heights[i];
-      p.push(part(chamferBox(bw, bh, 0.22, 0.006), spines[(i + shelf * 3) % spines.length], { at: [x + bw / 2, 0.04 + shelf * 0.39 + bh / 2, 0.02], jitter: 0.05, seed: i + shelf * 13 }));
+      out.push({ x: x + bw / 2, y: 0.04 + shelf * step + heights[i] / 2, w: bw, h: heights[i], d: 0.22, tint: SPINES[(i + shelf * 3) % SPINES.length], seed: i + shelf * 13, shelf, loose: i < (LOOSE[shelf] ?? 0) });
       x += bw + 0.004;
     }
-    if (shelf === 2) {
-      const pot = mix("paper-dim", "gold-deep", 0.25);
-      p.push(part(lathe([[0, 0], [0.06, 0], [0.08, 0.1], [0, 0.1]], 8), pot, { at: [0.38, 0.04 + shelf * 0.39, 0.02] }));
-      for (let k = 0; k < 6; k++) {
-        const a = (k / 6) * Math.PI * 2;
-        p.push(part(rod(0.022, 0.12, 4, 0.006, 0.004), rgb("lagoon-deep"), { at: [0.38 + Math.cos(a) * 0.03, 0.04 + shelf * 0.39 + 0.15, 0.02 + Math.sin(a) * 0.03], rot: [Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6] }));
-      }
-    }
+  }
+  return out;
+}
+
+export const bookGeometry = (b: Book) => part(chamferBox(b.w, b.h, b.d, 0.006), b.tint, { jitter: 0.05, seed: b.seed });
+
+function bookshelf() {
+  const wood = mix("gold-deep", "ink", 0.4);
+  const p: BufferGeometry[] = [];
+  const { w, h, d, step } = SHELF_SIZE;
+  for (const x of [-w / 2, w / 2]) p.push(part(chamferBox(0.04, h, d, 0.01), wood, { at: [x, h / 2, 0] }));
+  for (let i = 0; i < 5; i++) p.push(part(chamferBox(w, SHELF_SIZE.board, d, 0.008), wood, { at: [0, 0.02 + i * step, 0] }));
+  p.push(part(chamferBox(w, h, 0.02, 0), mix("gold-deep", "ink", 0.6), { at: [0, h / 2, -d / 2 + 0.01] }));
+  for (const b of shelfBooks()) if (!b.loose) p.push(bookGeometry(b).translate(b.x, b.y, 0.02));
+  const pot = mix("paper-dim", "gold-deep", 0.25);
+  const y = 0.04 + 2 * step;
+  p.push(part(lathe([[0, 0], [0.06, 0], [0.08, 0.1], [0, 0.1]], 8), pot, { at: [0.38, y, 0.02] }));
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2;
+    p.push(part(rod(0.022, 0.12, 4, 0.006, 0.004), rgb("lagoon-deep"), { at: [0.38 + Math.cos(a) * 0.03, y + 0.15, 0.02 + Math.sin(a) * 0.03], rot: [Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6] }));
   }
   return assemble(p);
+}
+
+function shelfSolids(world: World, angle: number, r: number) {
+  const { w, h, d, step, board } = SHELF_SIZE;
+  const q = yawQ(facing(angle));
+  const base = at(angle, r);
+  const put = (x: number, y: number, z: number, sx: number, sy: number, sz: number) => world.add({ shape: box(sx, sy, sz), kind: "static", position: new Vector3(x, y, z).applyQuaternion(q).add(base), quaternion: q });
+  for (const x of [-w / 2, w / 2]) put(x, h / 2, 0, 0.05, h, d);
+  put(0, h / 2, -d / 2 + 0.01, w, h, 0.03);
+  for (let i = 0; i < 5; i++) put(0, 0.02 + i * step, 0, w, board, d);
+  const books = shelfBooks();
+  for (let shelf = 0; shelf < 4; shelf++) {
+    const fixed = books.filter((b) => b.shelf === shelf && !b.loose);
+    const x0 = Math.min(...fixed.map((b) => b.x - b.w / 2));
+    const x1 = Math.max(...fixed.map((b) => b.x + b.w / 2));
+    const top = Math.max(...fixed.map((b) => b.h));
+    put((x0 + x1) / 2, 0.04 + shelf * step + top / 2, 0.02, x1 - x0, top, 0.22);
+  }
 }
 
 function bed() {
@@ -369,7 +409,7 @@ function bed() {
   return assemble(p);
 }
 
-function slippers(count = 2) {
+export function slippers(count = 2) {
   const felt = mix("lagoon-deep", "seafoam", 0.35);
   const sole = mix("moonlit-lo", "muted", 0.3);
   const p: BufferGeometry[] = [];
@@ -385,10 +425,19 @@ function hooks() {
   const p: BufferGeometry[] = [];
   p.push(part(chamferBox(0.7, 0.1, 0.03, 0.01), wood, { at: [0, 1.7, 0] }));
   for (const x of [-0.22, 0, 0.22]) p.push(part(rod(0.015, 0.1, 5), mix("gold-deep", "dusk", 0.2), { at: [x, 1.7, 0.05], rot: [Math.PI / 2 - 0.4, 0, 0] }));
-  const scarf = mix("berry", "plum", 0.45);
-  p.push(part(tube([new Vector3(-0.22, 1.71, 0.08), new Vector3(-0.27, 1.45, 0.06), new Vector3(-0.3, 1.1, 0.04)], 0.04, 6, 4), scarf, { scale: [1, 1, 0.5], jitter: 0.05 }));
-  p.push(part(tube([new Vector3(-0.22, 1.71, 0.08), new Vector3(-0.17, 1.5, 0.06), new Vector3(-0.15, 1.2, 0.05)], 0.04, 6, 4), scarf, { scale: [1, 1, 0.5], jitter: 0.05 }));
   return assemble(p);
+}
+
+export const SCARF = { at: new Vector3(-0.22, 1.42, 0.07), size: new Vector3(0.22, 0.6, 0.08) };
+
+export function scarf() {
+  const tint = mix("berry", "plum", 0.45);
+  const c = SCARF.at;
+  const v = (x: number, y: number, z: number) => new Vector3(x - c.x, y - c.y, z - c.z);
+  return assemble([
+    part(tube([v(-0.22, 1.71, 0.08), v(-0.27, 1.45, 0.06), v(-0.3, 1.1, 0.04)], 0.04, 6, 4), tint, { scale: [1, 1, 0.5], jitter: 0.05 }),
+    part(tube([v(-0.22, 1.71, 0.08), v(-0.17, 1.5, 0.06), v(-0.15, 1.2, 0.05)], 0.04, 6, 4), tint, { scale: [1, 1, 0.5], jitter: 0.05 }),
+  ]);
 }
 
 function frameAround(w: number, h: number, depth: number, tint: RGB) {
@@ -427,37 +476,47 @@ function sampler() {
 }
 
 function calendar() {
-  const { texture } = canvasTexture(256, 320, (g) => {
+  return canvasTexture(256, 320, (g) => {
+    const month = readMonth();
     g.fillStyle = ink("moonlit-hi");
     g.fillRect(0, 0, 256, 320);
     g.fillStyle = ink("turquoise");
     g.fillRect(0, 0, 256, 64);
     hand(g, "QUIET DAYS", 128, 34, 30, ink("moonlit"), 0, 600);
-    for (let i = 0; i < 35; i++) {
-      const x = 18 + (i % 7) * 32;
-      const y = 82 + Math.floor(i / 7) * 46;
-      g.strokeStyle = ink("moonlit-lo");
-      g.lineWidth = 2;
-      g.strokeRect(x, y, 28, 40);
+    month.forEach((day, i) => {
+      const x = 14 + (i % 6) * 38;
+      const y = 76 + Math.floor(i / 6) * 42;
+      const today = i === month.length - 1;
+      g.strokeStyle = today ? ink("gold-deep") : ink("moonlit-lo");
+      g.lineWidth = today ? 3 : 2;
+      g.strokeRect(x, y, 34, 38);
       g.font = "700 12px Nunito";
-      g.fillStyle = ink("muted");
-      g.fillText(String(i + 1), x + 3, y + 13);
-      if (i < 19 && i !== 3 && i !== 4) {
+      g.fillStyle = day.claps === null ? ink("moonlit-lo") : ink("muted");
+      g.fillText(String(day.date), x + 3, y + 13);
+      if (day.claps === null) return;
+      if (day.claps > 0) {
         g.strokeStyle = ink("berry");
         g.lineWidth = 4;
         g.beginPath();
-        g.moveTo(x + 4, y + 6);
-        g.lineTo(x + 24, y + 36);
-        g.moveTo(x + 24, y + 6);
-        g.lineTo(x + 4, y + 36);
+        g.moveTo(x + 6, y + 8);
+        g.lineTo(x + 28, y + 34);
+        g.moveTo(x + 28, y + 8);
+        g.lineTo(x + 6, y + 34);
+        g.stroke();
+      } else {
+        g.strokeStyle = ink("turquoise");
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(x + 20, y + 24, 9, 0, Math.PI * 2);
         g.stroke();
       }
-    }
+    });
+    const quiet = quietDays(month);
+    hand(g, `${quiet} of ${month.length}`, 128, 300, 24, quiet ? ink("turquoise") : ink("berry"), -0.03, 700);
   });
-  return texture;
 }
 
-function wallPlane(texture: ReturnType<typeof sampler>, w: number, h: number) {
+function wallPlane(texture: Texture, w: number, h: number) {
   const mat = new MeshToonMaterial({ map: texture, color: new Color(1, 1, 1) });
   return new Mesh(new PlaneGeometry(w, h), mat);
 }
@@ -561,6 +620,7 @@ export interface Room {
   lantern: Group;
   lamp: Vector3;
   lights: PointLight[];
+  calendar: (() => void) | null;
 }
 
 function furnish(group: Group, world: World, vertex: MeshToonMaterial) {
@@ -587,9 +647,9 @@ function furnish(group: Group, world: World, vertex: MeshToonMaterial) {
   world.add({ shape: box(0.3, 1.6, 0.3), kind: "static", position: lampAt.clone().setY(0.8) });
 
   const shelf = withOutline(new Mesh(bookshelf(), vertex));
-  onWall(shelf, SHELF.angle, 6.72, 0);
+  onWall(shelf, SHELF.angle, SHELF.r, 0);
   group.add(shelf);
-  world.add({ shape: box(1.25, 1.65, 0.34), kind: "static", position: at(SHELF.angle, 6.72, 0.82), quaternion: yawQ(facing(SHELF.angle)) });
+  shelfSolids(world, SHELF.angle, SHELF.r);
 
   const bedMesh = withOutline(new Mesh(bed(), vertex));
   onWall(bedMesh, BED.angle, 6.2, 0);
@@ -597,12 +657,9 @@ function furnish(group: Group, world: World, vertex: MeshToonMaterial) {
   group.add(bedMesh);
   world.add({ shape: box(2.0, 0.42, 0.95), kind: "static", position: at(BED.angle, 6.2, 0.21), quaternion: yawQ(facing(BED.angle) + Math.PI / 2) });
 
-  const slip = withOutline(new Mesh(slippers(), vertex));
-  slip.position.copy(at(-11 * DEG, 6.35));
-  slip.rotation.y = facing(-11 * DEG) + 0.08;
   const hook = withOutline(new Mesh(hooks(), vertex));
-  onWall(hook, -24 * DEG, 6.93, 0);
-  group.add(slip, hook);
+  onWall(hook, HOOKS.angle, HOOKS.r, 0);
+  group.add(hook);
 
   const sampFrame = withOutline(new Mesh(assemble(frameAround(0.8, 0.6, 0.04, mix("gold-deep", "ink", 0.3))), vertex));
   const samp = wallPlane(sampler(), 0.8, 0.6);
@@ -610,15 +667,15 @@ function furnish(group: Group, world: World, vertex: MeshToonMaterial) {
   sampGroup.add(sampFrame, samp);
   samp.position.z = 0.005;
   onWall(sampGroup, SAMPLER.angle, 6.9, SAMPLER.height);
-  const cal = wallPlane(calendar(), 0.36, 0.45);
+  const days = calendar();
+  const cal = wallPlane(days.texture, 0.36, 0.45);
   const calGroup = new Group();
   const calBack = new Mesh(part(chamferBox(0.38, 0.47, 0.01, 0.003), rgb("moonlit-lo")), vertex);
   calBack.position.z = -0.008;
   calGroup.add(calBack, cal);
   onWall(calGroup, 26 * DEG, 6.88, 1.5);
   group.add(sampGroup, calGroup);
-  return floorLight;
-
+  return { light: floorLight, calendar: days.repaint };
 }
 
 export function* growRoom(world: World, mode: RoomMode = "home"): Generator<unknown, Room> {
@@ -693,7 +750,12 @@ export function* growRoom(world: World, mode: RoomMode = "home"): Generator<unkn
 
   yield;
   const lights = [lanternLight];
-  if (mode === "home") lights.push(furnish(group, world, vertex));
+  let days: (() => void) | null = null;
+  if (mode === "home") {
+    const f = furnish(group, world, vertex);
+    lights.push(f.light);
+    days = f.calendar;
+  }
   if (mode === "empty") {
     const slip = withOutline(new Mesh(slippers(1), vertex));
     slip.position.copy(at(-11 * DEG, 6.35));
@@ -708,5 +770,5 @@ export function* growRoom(world: World, mode: RoomMode = "home"): Generator<unkn
   moonLight.position.set(-20, 30, 12);
   group.add(moonLight);
 
-  return { group, lantern: lanternGroup, lamp: lanternLight.position.clone(), lights };
+  return { group, lantern: lanternGroup, lamp: lanternLight.position.clone(), lights, calendar: days };
 }
