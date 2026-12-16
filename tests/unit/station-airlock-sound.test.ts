@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from "vitest";
 import { capture, offlineSite } from "../support/loudness";
 import type { Refusal } from "../../src/worlds/station/airlock";

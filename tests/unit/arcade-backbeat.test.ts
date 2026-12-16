@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { buildChart, HARD, JUDGE, judgeFor, NORMAL } from "../../src/vendor/pulsegrid/chart";
 import { renderSong, SONGS } from "../../src/vendor/pulsegrid/songs";

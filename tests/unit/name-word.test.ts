@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, expect, it } from "vitest";
 import { clearLooks, look, showMoves } from "../../src/secrets/look";
 import { eggshell } from "../../src/utils/handlers";

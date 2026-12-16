@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { band, beatAt, playNote } from "../../src/features/party/band";
 import { DEMOS } from "../../src/features/party/demos";

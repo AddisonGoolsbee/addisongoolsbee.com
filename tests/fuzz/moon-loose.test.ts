@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { forget } from "./kit/capture";
 import { SEEDS, rng } from "./kit/driver";

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import { catalog } from "../../src/worlds/arcade/catalog";
 import { bestKey, clearBests, formatDate, formatRecord, readBest, recordBest, storedBest, storedBestDate } from "../../src/worlds/arcade/scores";

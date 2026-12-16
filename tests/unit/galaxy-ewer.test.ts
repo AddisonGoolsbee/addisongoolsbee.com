@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
 import { DRUM, DRUM_SPOTS, SHELF_STEP, SHELF_TOP, SLOSH, TRAIL, around, drumPoint, floorSpot, ground, handleTop, handleTrail, onHandle, railHit, sloshAt } from "../../src/worlds/galaxy/planets/ewer";

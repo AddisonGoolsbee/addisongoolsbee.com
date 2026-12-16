@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import { EDGES } from "../../src/engine/portals";
 import { crossing, EDGE_ENDS, edgeOpen, forgetKeys, grant, hasKey, KEYS_STORE, parseKeys } from "../../src/secrets/keys";

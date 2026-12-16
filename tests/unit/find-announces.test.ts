@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/trophies", () => ({ awardTrophy: () => true }));

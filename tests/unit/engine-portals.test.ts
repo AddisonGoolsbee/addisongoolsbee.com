@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { EDGES, absolute, across, basis, frameOf, isFrame, placeOn, relative, type EdgeId, type Frame, type Pose, type V3 } from "../../src/engine/portals";

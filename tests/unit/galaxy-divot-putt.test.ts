@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, type Object3D, Quaternion, Vector3 } from "three";
 import { CharacterController, Moves, World, type MoveInput } from "../../src/engine/physics3d";

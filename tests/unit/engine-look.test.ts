@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Controls, LOOK, Look, bindLook, borrowLook, carrier, carryLock, createTouchControls, looking, takeTouch } from "../../src/engine/look";
 

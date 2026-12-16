@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from "vitest";
 import { capture, kWeight, level, offlineSite } from "../support/loudness";
 

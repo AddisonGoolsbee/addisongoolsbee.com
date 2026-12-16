@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { buildMoon } from "../../src/worlds/moon/engine";
 import { PAD, RADIUS, SPAWN } from "../../src/worlds/moon/terrain";

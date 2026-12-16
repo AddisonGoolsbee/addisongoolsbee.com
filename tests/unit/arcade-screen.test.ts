@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { ASPECT, apply, cssMatrix, quadMatrix, screenSize, type Quad } from "../../src/worlds/arcade/room/screen";
 import { frameUrl } from "../../src/worlds/arcade/room/frame";

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { LONGEST_FRAME } from "../../src/worlds/moon/physics";
 import { forget } from "./kit/capture";

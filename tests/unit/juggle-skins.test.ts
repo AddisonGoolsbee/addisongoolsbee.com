@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import type { Mesh } from "three";
 import { BUDGET, radiusOf, triangles, type Skin } from "../../src/features/juggle/skins/kit/look";

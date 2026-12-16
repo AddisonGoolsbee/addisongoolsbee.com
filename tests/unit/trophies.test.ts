@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTrophyStore, empty, parse, serialize, TROPHY_STORE } from "../../src/trophies/store";
 import { TROPHIES, isTrophy } from "../../src/trophies/registry";

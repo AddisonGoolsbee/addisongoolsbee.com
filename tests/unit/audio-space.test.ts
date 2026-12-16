@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FAR, NEAR, hear } from "../../src/engine/audio/space";
 import { FakeContext, FakeNode, installFakeAudio } from "../support/fakeAudio";

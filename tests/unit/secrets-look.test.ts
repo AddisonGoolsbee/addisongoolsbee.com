@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { apply, clearLooks, DEFAULT_PERSONA, forgetGuests, look, setLooks, emptyLooks, isClean, isOn, parseLooks, resolve, toggle, type Move } from "../../src/secrets/look";
 import { nameCss, portraitCss } from "../../src/secrets/render";

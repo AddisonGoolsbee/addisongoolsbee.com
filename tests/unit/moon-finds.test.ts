@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { chain } from "../../src/pocket/chain";
 import { STATION_DEFS } from "../../src/worlds/station/pocket";

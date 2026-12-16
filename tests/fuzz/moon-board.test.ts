@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
 import { MOONLET, MOONLET_SIDE, orbitCenter } from "../../src/worlds/moon/moonlet";

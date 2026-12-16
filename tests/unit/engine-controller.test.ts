@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { PerspectiveCamera, Quaternion, Scene, Vector3 } from "three";
 import { createJug } from "../../src/engine/props/jug";

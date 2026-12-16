@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createPocket, type PocketStorage } from "../../src/pocket/core";
 import { pair } from "../../src/pocket/rules";

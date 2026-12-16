@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { writeFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { capture, level, offlineSite, type Level } from "../support/loudness";

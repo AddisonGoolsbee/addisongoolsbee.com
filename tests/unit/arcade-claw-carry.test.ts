@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { box, World, zone } from "../../src/engine/physics3d";

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
 import { CharacterController, TriMesh, World, zone } from "../../src/engine/physics3d";

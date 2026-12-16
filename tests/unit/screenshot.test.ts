@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { pocket } from "../../src/pocket";
 import { SCREENSHOT, screenshots } from "../../src/secrets/spots/screenshot";

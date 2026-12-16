@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Group, Vector3, type Object3D } from "three";
 import { CharacterController, Moves, World, type MoveInput } from "../../src/engine/physics3d";

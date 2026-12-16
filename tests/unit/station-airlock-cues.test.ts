@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { BAND, createAirlock, refusals, stepAirlock, TURNS, VENT_TO, type AirlockNote } from "../../src/worlds/station/airlock";

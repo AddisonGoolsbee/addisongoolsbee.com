@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { Quaternion, Scene, Vector3 } from "three";
 import { Grabber, World, box, sphere, zone } from "../../src/engine/physics3d";

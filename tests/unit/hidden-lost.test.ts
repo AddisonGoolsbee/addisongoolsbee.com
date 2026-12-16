@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import { Vector3 } from "three";
 import { createPhysics } from "../../src/worlds/lost/physics";

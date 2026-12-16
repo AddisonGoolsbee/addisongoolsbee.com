@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Scheduler } from "../../src/engine/sound/scheduler";
 import { hz } from "../../src/engine/sound/scale";
