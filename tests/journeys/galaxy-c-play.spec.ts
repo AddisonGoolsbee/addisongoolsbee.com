@@ -125,27 +125,23 @@ class Pilot {
     await this.wait(hold);
     await this.page.keyboard.up("Space");
   }
-  async leapTo(p: P, hold = 400, ms = 3000) {
+  async leapTo(p: P, hold = 0.4, ms = 3000) {
     await this.face(p);
+    const t0 = Number((await this.data()).t);
     await this.key("KeyW", true);
     await this.page.keyboard.down("Space");
-    const pressed = Date.now();
     let released = false;
     let away = false;
     const end = Date.now() + ms;
     while (Date.now() < end) {
-      if (!released && Date.now() - pressed > hold) {
+      const [d, w] = await Promise.all([this.data(), this.where(p)]);
+      if (!released && Number(d.t) - t0 > hold) {
         await this.page.keyboard.up("Space");
         released = true;
       }
-      const d = await this.data();
       if (d.grounded !== "true") away = true;
       else if (away && released) break;
-      const w = await this.where(p);
-      const yaw = Math.atan2(w.right, w.ahead);
-      if (Math.abs(yaw) > 0.15) await this.mouse((yaw * 0.6) / this.perPx);
-      await this.key("KeyW", Math.hypot(w.ahead, w.right) > 0.4 && Math.abs(yaw) < 1.2);
-      await this.wait(40);
+      await this.key("KeyW", Math.hypot(w.ahead, w.right) > 0.4 && w.ahead > 0);
     }
     if (!released) await this.page.keyboard.up("Space");
     await this.still();
@@ -153,6 +149,11 @@ class Pilot {
   async game(seconds: number) {
     const from = Number((await this.data()).t);
     await this.page.waitForFunction(([t0, s]) => Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset.t) >= t0 + s, [from, seconds] as const, { timeout: 20_000 });
+  }
+  async press(code: string, seconds: number) {
+    await this.page.keyboard.down(code);
+    await this.game(seconds);
+    await this.page.keyboard.up(code);
   }
   async hop(seconds: number) {
     await this.key("KeyW", true);
@@ -171,10 +172,10 @@ class Pilot {
     await this.page.keyboard.up("KeyC");
   }
   async pound() {
-    await this.tap("Space", 200);
-    await this.wait(180);
-    await this.tap("KeyC", 80);
-    await this.wait(800);
+    await this.press("Space", 0.2);
+    await this.game(0.18);
+    await this.press("KeyC", 0.08);
+    await this.game(0.8);
   }
   async until(check: (d: Record<string, string>) => boolean, ms: number) {
     const end = Date.now() + ms;
@@ -290,7 +291,7 @@ test("Tick by hand", async ({ page }) => {
   await p.calibrate(T.pad);
   await p.report("arrived");
   await p.goTo(T.pad, 0.5, 20_000, true);
-  await p.wait(300);
+  await p.game(0.3);
   await p.leapTo(T.step);
   await p.report("hopped to step");
   await p.snap("step");
@@ -308,7 +309,9 @@ test("Tick by hand", async ({ page }) => {
   await p.goTo(T.top, 0.8, 12_000, true);
   const crown = await page.evaluate(() => (window as unknown as Hooked).__galaxy.beacon("tick"));
   await p.goTo(crown, 0.4, 4000);
-  await p.wait(500);
+  await p.key("KeyW", true);
+  await p.until((d) => d.litIds.split(" ").includes("tick"), 3000);
+  await p.still();
   const d = await p.report("end");
   await p.snap("crown");
   expect.soft(d.litIds.split(" ")).toContain("tick");
@@ -328,17 +331,22 @@ test("Locket by hand", async ({ page }) => {
   await p.snap("outside");
   await p.goTo(K.hole, 0.6, 20_000);
   await p.key("KeyW", true);
-  await p.wait(600);
+  await p.until((d) => d.grounded !== "true", 4000);
   await p.still();
-  await p.grounded(6000);
+  await p.until((d) => d.grounded === "true" && Math.hypot(...d.pos.split(" ").map((v, i) => Number(v) - K.core[i])) < 2, 6000);
   await p.report("dropped in");
   await p.snap("on-core");
-  await p.goTo(K.compass, 0.35, 15_000);
-  await p.wait(300);
+  for (let i = 0; i < 4; i++) {
+    await p.goTo(K.compass, 0.3, 15_000);
+    await p.game(0.3);
+    const w = await p.where(K.compass);
+    if (Math.hypot(w.ahead, w.right) < 0.35) break;
+    p.note(`slid ${Math.hypot(w.ahead, w.right).toFixed(2)} m off the core mark`);
+  }
   await p.report("on the core mark");
-  await p.jump(450);
+  await p.press("Space", 0.5);
+  await p.until((d) => d.litIds.split(" ").includes("locket"), 5000);
   await p.grounded(5000);
-  await p.wait(600);
   const d = await p.report("end");
   await p.snap("frame");
   expect.soft(d.litIds.split(" ")).toContain("locket");
