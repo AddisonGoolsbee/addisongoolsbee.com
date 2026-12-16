@@ -99,6 +99,32 @@ async function inFrames(page: Page, n: number, what: string, done: () => Promise
   }
 }
 
+async function still(page: Page, what: string) {
+  let last = "";
+  let since = await num(page, "frame");
+  await inFrames(page, seconds(5), what, async () => {
+    const now = `${await stat(page, "pos")} ${await stat(page, "look")} ${await stat(page, "hover")}`;
+    const frame = await num(page, "frame");
+    if (now !== last) [last, since] = [now, frame];
+    return frame - since >= 20;
+  });
+}
+
+const moonletClear = (page: Page) =>
+  page.evaluate(() => {
+    const ds = document.querySelector<HTMLElement>("[data-testid=moon-world]")!.dataset;
+    const feet = ds.pos!.split(" ").map(Number);
+    const look = ds.look!.split(" ").map(Number);
+    const r = Math.hypot(...feet);
+    const eye = feet.map((c) => c + (c / r) * 1.6);
+    const m = (window.__moon as unknown as { moonlet(): number[] }).moonlet();
+    return [0, 1].every((t) => {
+      const to = [0, 1, 2].map((i) => m[i] + m[i + 3] * t - eye[i]);
+      const along = to[0] * look[0] + to[1] * look[1] + to[2] * look[2];
+      return along <= 0 || Math.hypot(...to.map((c, i) => c - look[i] * along)) > 6;
+    });
+  });
+
 const ticks = (page: Page) =>
   page.evaluate(() => {
     const w = window as unknown as { __ticks?: number };
@@ -1101,14 +1127,16 @@ test.describe("the flag and props", () => {
     }, [prop, back] as const);
     await probe(page, (m, a: { s: Point; t: Point }) => m.stand(a.s, a.t), { s: spot as Point, t: prop });
     await withinFrames(page, 120, "grounded", "true");
+    await still(page, "standing still by the prop");
     let pitched = 0;
     for (const dy of [down, 150, 150, -600, -150]) {
       await turnView(page, 0, dy);
       pitched += dy;
-      await frames(page, 5);
+      await still(page, `still at pitch ${pitched}`);
       if (!(await stat(page, "hover"))) break;
     }
     expect(await stat(page, "hover"), `pitch ${pitched}`).toBe("");
+    await inFrames(page, seconds(10), "the moonlet out of the aim", () => moonletClear(page));
     const before = await num(page, "refusals");
     await page.keyboard.press("KeyE");
     await inFrames(page, seconds(7), "one refusal", async () => (await num(page, "refusals")) === before + 1);
