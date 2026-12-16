@@ -1,6 +1,7 @@
 import { test, expect, DEV_COUNTER_PATH, HIGH_FIVES_AFTER, HIGH_FIVES_BEFORE } from "../support/fixtures";
 import type { Route } from "@playwright/test";
 import { openHome, waitForEntrance } from "../support/site";
+const SEND_EVERY_MS = 2000;
 
 test("shows the global count and increments it with confetti and a clap", async ({ page }) => {
   const calls: string[] = [];
@@ -94,6 +95,7 @@ test("presses at a hand's pace go out in a few batches, and the global count tak
   });
   await openHome(page);
   const button = page.getByRole("button", { name: "Clap", exact: true });
+  const start = Date.now();
   for (let i = 0; i < 24; i++) {
     await button.click();
     await page.waitForTimeout(260);
@@ -101,7 +103,7 @@ test("presses at a hand's pace go out in a few batches, and the global count tak
   const after = (HIGH_FIVES_BEFORE + 24).toLocaleString("en-US");
   await expect(page.getByText(`${after} global claps`)).toBeVisible();
   await expect.poll(() => total, { timeout: 5000 }).toBe(HIGH_FIVES_BEFORE + 24);
-  expect(sent.length).toBeLessThanOrEqual(7);
+  expect(sent.length).toBeLessThanOrEqual(Math.ceil((Date.now() - start) / SEND_EVERY_MS) + 1);
   await expect(page.getByText(`${after} global claps`)).toBeVisible();
 });
 
