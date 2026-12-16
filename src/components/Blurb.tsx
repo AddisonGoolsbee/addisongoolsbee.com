@@ -245,7 +245,7 @@ const Blurb: Component<Props> = (props) => {
           in the changelog menu.
         </p>
 
-        <div class="clap-room relative flex justify-center sm:mt-5" classList={{ "mt-4": !clapUp(), "mt-2 mb-4": clapUp() }}>
+        <div class="clap-room relative flex justify-center sm:mt-5" classList={{ "mt-6": !clapUp(), "mt-2 mb-4": clapUp() }}>
           <HighFiveButton key="highfive" />
         </div>
       </div>

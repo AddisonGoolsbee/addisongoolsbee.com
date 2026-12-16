@@ -2,9 +2,9 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { openHome, waitForEntrance } from "../support/site";
 
-const RUNGS = [25, 100, 400, 1600, 6400, 25600];
+const RUNGS = [25, 100, 400, 1600, 6400, 25600, 102400, 409600];
 
-const seed = (page: Page, n: number) =>
+const seed = (page: Page, n: number, extra: string[]) =>
   page.addInitScript(
     ([n, found, items]) => {
       if (localStorage.getItem("high-fives") !== null) return;
@@ -12,7 +12,7 @@ const seed = (page: Page, n: number) =>
       localStorage.setItem("high-fives-seal", ((n + 1) * 7919).toString(36));
       localStorage.setItem("pocket", JSON.stringify({ v: 1, items, found, held: null }));
     },
-    [n, RUNGS.filter((r) => r <= n).map((r) => `high-five-${r}`), n >= 6400 ? ["auto-clapper"] : []] as const,
+    [n, [...RUNGS.filter((r) => r <= n).map((r) => `high-five-${r}`), ...extra], [...(n >= 6400 ? ["auto-clapper"] : []), ...extra.filter((id) => id === "quiet-power-mittens")]] as const,
   );
 
 const VIEWPORTS = [
@@ -28,15 +28,16 @@ const VIEWPORTS = [
 ];
 
 const TIERS = [
-  { n: 0, name: "Addison Goolsbee", narrow: 104, wide: 56 },
-  { n: 1600, name: "Speed Clapper", narrow: 124, wide: 88 },
-  { n: 6400, name: "Speed Clapper", narrow: 156, wide: 88 },
-  { n: 25600, name: "Speed Clapper", narrow: 256, wide: 196 },
+  { n: 0, name: "Addison Goolsbee", narrow: 112, wide: 56 },
+  { n: 1600, name: "Speed Clapper", narrow: 132, wide: 88 },
+  { n: 6400, name: "Speed Clapper", narrow: 164, wide: 88 },
+  { n: 25600, name: "Speed Clapper", narrow: 164, wide: 88 },
+  { n: 409600, name: "Speed Clapper", narrow: 164, wide: 88, extra: ["neighbor-noise-complaint", "neighbor-cease-and-desist", "quiet-power-mittens"] },
 ];
 
 for (const tier of TIERS) {
   test(`at ${tier.n.toLocaleString("en-US")} claps the clap block stays compact, centred and inside the card at every size`, async ({ page }) => {
-    await seed(page, tier.n);
+    await seed(page, tier.n, tier.extra ?? []);
     await openHome(page, "/", tier.name);
     await waitForEntrance(page);
     await expect(page.getByText(/global claps$/)).toBeVisible();
