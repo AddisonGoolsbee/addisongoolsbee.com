@@ -25,6 +25,8 @@ function firstTouch(s: S, body: Body, seconds: number) {
   return at as Vector3 | null;
 }
 
+const STEPS = { mean: 2400, peak: 16000 };
+
 describe("throw arc", () => {
   it("predicts where a real throw first touches down, free on the ground and the tower and locked into the cup", () => {
     const s = setup();
@@ -409,10 +411,11 @@ describe("throw lock on Tick's gallery cup", () => {
     expect(tiny.velocity.length()).toBeCloseTo(hand.grabber.speed(tiny), 6);
   });
 
-  it("costs well under a millisecond a frame on average walking toward and away from the cup", () => {
-    const { lines, worst } = walkCost(setup());
+  it("stays under its arc step budget a frame, on average and at the worst frame, walking toward and away from the cup", () => {
+    const { lines, mean, peak } = walkCost(setup());
     console.log(`lock cost walking ${lines.join("; ")}`);
-    expect(worst).toBeLessThan(1);
+    expect(mean).toBeLessThan(STEPS.mean);
+    expect(peak).toBeLessThan(STEPS.peak);
   });
 
   it("registers only Tick's gallery cup as a throw target", () => {

@@ -7,6 +7,7 @@ import type { TriMesh } from "./terrain";
 import type { World } from "./world";
 
 export const ARC = { seconds: 2, samples: 30 };
+export const arcWork = { steps: 0 };
 
 export interface Arc {
   points: Vector3[];
@@ -260,6 +261,7 @@ export function trace(world: World, body: Body, from: Vector3, velocity: Vector3
   const total = Math.round(seconds / h);
   const every = Math.ceil(total / (arc.points.length - 1));
   const r = body.radius;
+  arcWork.steps += total;
   const zones = prune(world, from, velocity.length(), seconds, local);
   p.copy(from);
   v.copy(velocity);
@@ -324,6 +326,7 @@ function shoot(world: World, zones: readonly Zone[], body: Body, from: Vector3, 
   gravityAt(zones, p.lerpVectors(from, to, 0.5), g);
   out.subVectors(to, from).divideScalar(time).addScaledVector(g, (-time / 2) * body.gravityScale);
   for (let k = 0; k < LOB.tries; k++) {
+    arcWork.steps += n;
     p.copy(from);
     v.copy(out);
     for (let i = 0; i < n; i++) {
