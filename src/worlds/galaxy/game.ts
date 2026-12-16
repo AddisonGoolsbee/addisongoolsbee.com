@@ -446,7 +446,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     arcView.show(throwAim);
     avatar.update(dt, world.alpha);
     avatar.root.visible = camera.position.distanceTo(eyeAt) > (blend >= 0 || homing !== null || shrink !== null ? 2 : 1.1);
-    avatar.fade(dt, camera.position, [centre.copy(camera.position).addScaledVector(aimWith(), aim.far), interact.point]);
+    avatar.fade(dt, camera.position, [centre.copy(camera.position).addScaledVector(aimWith(), aim.far), interact.point], runtime.ghost);
     runtime.frame(dt, camera.position);
     sights.update(runtime.t, reduced);
   };

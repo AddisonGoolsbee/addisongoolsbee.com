@@ -1,5 +1,5 @@
 import { Group, Quaternion, Vector3, type Mesh, type Object3D } from "three";
-import { convexObject, solveLaunch, type Body, type BodyOptions, type CharacterController, type Moves, type ThrowTarget, type TriMesh, type World, type Zone } from "../../../engine/physics3d";
+import { convexObject, solveLaunch, steerLaunch, zonesNear, type Blocked, type Body, type BodyOptions, type CharacterController, type Moves, type ThrowTarget, type TriMesh, type World, type Zone } from "../../../engine/physics3d";
 import type { Interact, Target } from "../../../engine/interact";
 import type { Look } from "../../../engine/look";
 import { createJug, type Jug } from "../../../engine/props/jug";
@@ -74,6 +74,7 @@ export function* buildRuntime(o: RuntimeOptions) {
   let skyOn = false;
   const resets = new Map<string, (() => void)[]>();
   const statuses: (() => Record<string, string | number | boolean>)[] = [];
+  const ghosts: (() => boolean)[] = [];
   const pounds: ((point: Vector3, ground: Body | null) => void)[] = [];
   const litListeners: ((id: string) => void)[] = [];
   const bouncy = new Map<Body, number | Hop>();
@@ -246,6 +247,9 @@ export function* buildRuntime(o: RuntimeOptions) {
       status(fn) {
         statuses.push(fn);
       },
+      ghost(fn) {
+        ghosts.push(fn);
+      },
       pound(fn) {
         pounds.push(fn);
       },
@@ -318,6 +322,52 @@ export function* buildRuntime(o: RuntimeOptions) {
   };
 
   const aimOf = (to: Spot) => to.at.clone().addScaledVector(to.up, character.ride - 0.25);
+  const along: Zone[] = [];
+  const mid = new Vector3();
+  const near = (from: Vector3, to: Vector3) => zonesNear(world.zones, mid.lerpVectors(from, to, 0.5), from.distanceTo(to), along);
+  type Hull = { center: Vector3; radius: number; normals: Vector3[]; offsets: number[] };
+  const grid = { cell: 4, count: -1, clear: 0, cells: new Map<number, Hull[]>() };
+  const cellKey = (x: number, y: number, z: number) => (x * 73856093) ^ (y * 19349663) ^ (z * 83492791);
+  const hullGrid = (clear: number) => {
+    const statics = world.bodies.filter((b) => b.kind === "static" && b.shape.type === "hull");
+    if (statics.length === grid.count && clear === grid.clear) return grid.cells;
+    grid.cells.clear();
+    grid.count = statics.length;
+    grid.clear = clear;
+    for (const b of statics) {
+      if (b.shape.type !== "hull") continue;
+      const normals = b.shape.hull.faces.map((f) => f.normal.clone().applyQuaternion(b.quaternion));
+      const hull = { center: b.position.clone(), radius: b.radius, normals, offsets: b.shape.hull.faces.map((f, i) => f.offset + normals[i].dot(b.position)) };
+      const r = hull.radius + clear;
+      const lo = hull.center.clone().subScalar(r).divideScalar(grid.cell).floor();
+      const hi = hull.center.clone().addScalar(r).divideScalar(grid.cell).floor();
+      for (let x = lo.x; x <= hi.x; x++)
+        for (let y = lo.y; y <= hi.y; y++)
+          for (let z = lo.z; z <= hi.z; z++) {
+            const k = cellKey(x, y, z);
+            const list = grid.cells.get(k);
+            if (list) list.push(hull);
+            else grid.cells.set(k, [hull]);
+          }
+    }
+    return grid.cells;
+  };
+  const outside = (hull: Hull, p: Vector3) => {
+    let out = -Infinity;
+    for (let i = 0; i < hull.normals.length; i++) out = Math.max(out, hull.normals[i].dot(p) - hull.offsets[i]);
+    return out;
+  };
+  const blocked: Blocked = (p) => {
+    const clear = grid.clear;
+    const near = grid.cells.get(cellKey(Math.floor(p.x / grid.cell), Math.floor(p.y / grid.cell), Math.floor(p.z / grid.cell)));
+    let pen = 0;
+    if (near) for (const hull of near) if (p.distanceTo(hull.center) < hull.radius + clear) pen = Math.max(pen, clear - outside(hull, p));
+    return pen;
+  };
+  const clearOfHulls = () => {
+    hullGrid(character.body.radius);
+    return blocked;
+  };
 
   const fly = (b: Bloom, from: Vector3) => {
     const to = spotOf(b.to);
@@ -328,7 +378,8 @@ export function* buildRuntime(o: RuntimeOptions) {
       o.onFly({ ...b, time: 0 });
       return;
     }
-    const v = solveLaunch(world.zones, from, aimOf(to), time, world.fixed / world.substeps);
+    const aim = aimOf(to);
+    const v = solveLaunch(near(from, aim), from, aim, time, world.fixed / world.substeps, clearOfHulls());
     character.launch(v, (time - 2 / 60) / 0.85);
     moves.launched();
     setCue(null);
@@ -397,7 +448,8 @@ export function* buildRuntime(o: RuntimeOptions) {
       flight.steer -= h;
       if (flight.steer <= 0 && flight.left > STEER * 2 && !character.grounded) {
         flight.steer = STEER;
-        character.body.velocity.copy(solveLaunch(world.zones, p, aimOf(spotOf(flight.to)), flight.left, world.fixed / world.substeps));
+        const aim = aimOf(spotOf(flight.to));
+        character.body.velocity.copy(steerLaunch(near(p, aim), p, aim, flight.left, world.fixed / world.substeps, character.body.velocity, clearOfHulls()));
       }
       if (flight.left <= 0 || (character.grounded && flight.left < flight.time * 0.5)) {
         const to = spotOf(flight.to);
@@ -550,6 +602,9 @@ export function* buildRuntime(o: RuntimeOptions) {
     },
     get cue() {
       return cue?.id ?? null;
+    },
+    get ghost() {
+      return ghosts.some((fn) => fn());
     },
     get checkpoint() {
       return checkpoint[last] ?? "";

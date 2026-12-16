@@ -22,7 +22,7 @@ function scene(reduced = false) {
     look.set(0, pitch);
     rig.update(o.dt ?? 1 / 60, { alpha: 1, fov: 62, flying: false, sprinting: false, reduced, snap: true, shoulder: o.shoulder });
     avatar.update(o.dt ?? 1 / 60, 1);
-    avatar.fade(o.dt ?? 1 / 60, camera.position, [centre.copy(camera.position).addScaledVector(camera.getWorldDirection(new Vector3()), 50), target]);
+    avatar.fade(o.dt ?? 1 / 60, camera.position, [centre.copy(camera.position).addScaledVector(camera.getWorldDirection(new Vector3()), 50), target], false);
     return avatar.opacity;
   };
   const hold = (seconds: number, pitch: number, target: Vector3 | null, o: { shoulder?: boolean } = {}) => {
@@ -73,6 +73,23 @@ describe("the gnome turns see-through over what you aim at", () => {
     const body = g.s.character.feet.clone().addScaledVector(g.s.character.up, 0.62);
     const past = body.clone().sub(g.camera.position).multiplyScalar(1.6).add(g.camera.position);
     expect(g.hold(0.3, 0, past, { shoulder: true })).toBeCloseTo(GHOST.opacity, 5);
+  });
+
+  it("eases back from the putt line's deeper fade instead of popping when the line goes", () => {
+    const { avatar, camera, ahead } = scene();
+    const step = (force: boolean) => {
+      avatar.update(1 / 60, 1);
+      avatar.fade(1 / 60, camera.position, [ahead(30)], force);
+      return avatar.opacity;
+    };
+    for (let i = 0; i < 60; i++) step(true);
+    expect(avatar.opacity).toBeCloseTo(GHOST.line, 2);
+    const steps = [avatar.opacity];
+    for (let i = 0; i < 60; i++) steps.push(step(false));
+    const jumps = steps.slice(1).map((x, i) => x - steps[i]);
+    expect(steps[60]).toBeCloseTo(1, 2);
+    expect(jumps[0], "the first frame after the line goes").toBeLessThan(0.08);
+    expect(Math.max(...jumps), "no frame steps faster than the 0.15 s ease").toBeLessThan(0.16);
   });
 
   it("snaps under reduced motion", () => {

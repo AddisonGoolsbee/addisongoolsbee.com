@@ -109,6 +109,30 @@ describe("the shoal", () => {
     expect(misses).toEqual([]);
   });
 
+  it("first touches down within half a metre of where each open bloom touched down before flights were steered by refinement", () => {
+    const before: Record<string, number> = { "wick-lull": 0.23, "wick-sprig": 0.22, "wick-cube": 0.16, "wick-inkwell": 0.23, "wick-locket": 0.22, "sprig-home": 0.15, "sprig-mote": 0.22, "sprig-on": 0.22, "pebbles-home": 0.22, "pebbles-divot": 0.12, "pebbles-on": 0.21, "puffball-home": 0.24, "puffball-squall": 0.24, "puffball-on": 0.15, "orrery-home": 0.14, "orrery-wick": 0.46, "cube-home": 0.18, "cube-on": 0.22, "hoop-home": 0.21, "hoop-on": 0.13, "hoop-dial": 0.23, "rusk-home": 0.21, "rusk-on": 0.15, "gust-home": 0.30, "gust-wick": 0.28, "gust-vane": 0.25, "gust-off": 0.24, "gust-down": 0.24, "inkwell-home": 0.15, "inkwell-on": 0.12, "lodestone-home": 0.16, "lodestone-on": 0.23, "lodestone-spoke": 0.24, "tick-home": 0.22, "tick-wick": 0.19, "tick-crumble": 0.35, "locket-home": 0.22, "locket-out": 0.10, "locket-on": 0.21, "ewer-home": 0.17, "ewer-on": 0.23, "ewer-out": 0.26, "tide-home": 0.09, "tide-on": 0.23, "hush-home": 0.19, "hush-wick": 0.23, "mote-home": 0.22, "lull-home": 0.38, "divot-home": 0.22, "yonder-home": 0.22, "yonder-far": 0.34, "crumble-home": 0.25, "spoke-home": 0.24, "dial-home": 0.22, "squall-back": 0.22, "squall-home": 0.31, "divot-disc": 0.22 };
+    const s = setup();
+    const off: string[] = [];
+    for (const b of s.runtime.blooms) {
+      if (b.leave || b.id === "thaw-home") continue;
+      s.runtime.last = b.planet;
+      s.runtime.land(b.pad);
+      run(s, 0.4);
+      s.runtime.fly(b, s.character.body.position.clone());
+      const to = s.runtime.spotOf(b.to);
+      const time = s.runtime.flying?.time ?? 0;
+      let touch = Infinity;
+      for (let i = 0; i < Math.round((time + 1) * 60) && touch === Infinity; i++) {
+        run(s, 1 / 60);
+        const hit = [...s.world.contacts(s.character.body), ...s.world.contacts(s.character.legs)].some((m) => m.a.kind === "static" || m.b.kind === "static");
+        if (hit || s.character.grounded) touch = s.character.feet.distanceTo(to.at);
+      }
+      expect(before[b.id], `${b.id} has a recorded first touch`).toBeDefined();
+      if (!(Math.abs(touch - before[b.id]) < 0.5)) off.push(`${b.id}: ${touch.toFixed(2)} m, was ${before[b.id]} m`);
+    }
+    expect(off).toEqual([]);
+  });
+
   it("lists every planet but the hidden ones for the moon's backdrop, where the moon can place them", () => {
     expect(SHOAL.map((p) => p.id).sort()).toEqual(PLANETS.filter((p) => p.region !== "hidden").map((p) => p.id).sort());
     for (const p of SHOAL) expect(PLANETS.find((x) => x.id === p.id)!.center.distanceTo(p.center), p.id).toBeLessThan(1e-9);

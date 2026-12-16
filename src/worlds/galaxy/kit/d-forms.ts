@@ -32,7 +32,6 @@ export interface Disc {
   range: number;
   tint: string;
   rim: string;
-  mark?: Vector3;
 }
 
 export function disc(b: Builder, d: Disc) {
@@ -47,10 +46,8 @@ export function disc(b: Builder, d: Disc) {
     }
   const hull = convex(rim);
   const body = b.still(hull.shape, d.mid.clone().add(hull.center.clone().applyQuaternion(q)), q);
-  const mark = d.mark?.clone().applyQuaternion(q.clone().invert()).setY(0).normalize();
   const geometry = paint(faceted(new ConvexGeometry(rim)), d.tint, 0.06, (p) => {
     const r = Math.hypot(p.x, p.z);
-    if (mark && r > d.half - d.edge - 0.3 && (p.x * mark.x + p.z * mark.z) / Math.max(r, 1e-6) > 0.97) return color("gold");
     return r > d.half - d.edge * 0.6 ? color(d.rim) : null;
   });
   const mesh = withOutline(new Mesh(geometry, b.kit.lit));

@@ -3,7 +3,7 @@ import { Controls, LOOK, Look, bindLook, borrowLook, carrier, carryLock, createT
 
 const pointer = (el: EventTarget, type: string, init: Record<string, unknown>) =>
   el.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerType: "mouse", pointerId: 1, button: 0, movementX: 0, movementY: 0, clientX: 0, clientY: 0, ...init }));
-const key = (type: "keydown" | "keyup", code: string) => window.dispatchEvent(new KeyboardEvent(type, { code, cancelable: true }));
+const key = (type: "keydown" | "keyup", code: string, repeat = false) => window.dispatchEvent(new KeyboardEvent(type, { code, repeat, cancelable: true }));
 
 function lockable() {
   const el = document.createElement("canvas");
@@ -126,6 +126,28 @@ describe("controls", () => {
     c.press("Space", false);
     expect(c.read().jump).toBe(false);
   });
+
+  it("reports a let go before a second press that both land between two reads, so a double jump at a low frame rate still counts", () => {
+    const c = new Controls();
+    c.press("Space", true);
+    expect(c.read().jump).toBe(true);
+    c.press("Space", false);
+    c.press("Space", true);
+    expect(c.read().jump).toBe(false);
+    expect(c.read().jump).toBe(true);
+    c.press("Space", false);
+    c.press("Space", true);
+    c.press("Space", false);
+    expect(c.read().jump).toBe(false);
+    expect(c.read().jump).toBe(true);
+    expect(c.read().jump).toBe(false);
+    c.touchJump = true;
+    expect(c.read().jump).toBe(true);
+    c.touchJump = false;
+    c.touchJump = true;
+    expect(c.read().jump).toBe(false);
+    expect(c.read().jump).toBe(true);
+  });
 });
 
 describe("binding", () => {
@@ -143,6 +165,34 @@ describe("binding", () => {
     pointer(el, "pointermove", { movementX: 40, movementY: 30, clientX: 5, clientY: 5 });
     expect(look.yaw).toBeCloseTo(-40 * LOOK.mouse, 10);
     expect(look.pitch).toBe(0);
+    b.dispose();
+  });
+
+  it("reads Space held through key repeat and let go on a repeat's frame as one press, never a second jump", () => {
+    const { el } = lockable();
+    const controls = new Controls();
+    const b = bindLook(el, new Look(), { controls });
+    const reads: boolean[] = [];
+    key("keydown", "Space");
+    reads.push(controls.read().jump);
+    key("keydown", "Space", true);
+    reads.push(controls.read().jump);
+    key("keydown", "Space", true);
+    reads.push(controls.read().jump);
+    key("keydown", "Space", true);
+    key("keyup", "Space");
+    reads.push(controls.read().jump);
+    reads.push(controls.read().jump);
+    reads.push(controls.read().jump);
+    expect(reads).toEqual([true, true, true, false, false, false]);
+    key("keydown", "Space");
+    reads.length = 0;
+    reads.push(controls.read().jump);
+    key("keyup", "Space");
+    key("keydown", "Space");
+    reads.push(controls.read().jump);
+    reads.push(controls.read().jump);
+    expect(reads, "a let go and a fresh press between two reads still reads as a release then a press").toEqual([true, false, true]);
     b.dispose();
   });
 

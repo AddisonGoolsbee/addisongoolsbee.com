@@ -125,6 +125,7 @@ export interface Builder {
   sky(fn: (on: boolean) => void): void;
   reset(fn: () => void): void;
   status(fn: () => Record<string, string | number | boolean>): void;
+  ghost(fn: () => boolean): void;
   pound(fn: (point: Vector3, ground: Body | null) => void): void;
   note(event: string): void;
   lit(id: string): boolean;
