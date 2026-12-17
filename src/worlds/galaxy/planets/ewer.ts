@@ -116,7 +116,7 @@ export function stain(geometry: BufferGeometry, matrix?: Matrix4) {
   return geometry;
 }
 
-export const WARN = { ahead: 3, step: 0.1, rings: 3, wide: 2.2, fly: 0.05, chord: 5, near: 12, land: 0.15 };
+export const WARN = { ahead: 3, step: 0.1, rings: 3, wide: 2.2, fly: 0.05, chord: 5, near: 12, land: 0.35 };
 export const tideIn = (p: Vector3, t: number, reduced: boolean, margin = 0) => {
   const n = Math.round(WARN.ahead / WARN.step);
   for (let i = 0; i <= n; i++) {
