@@ -1,6 +1,6 @@
 import { For } from "solid-js";
 import { palette, ramps } from "../../palette";
-import { ARM, FINGER_LIT, FINGER_SHADE, FINGERS, GAP, HIT, MID_X, NAILS, PALM, PALM_LIT, PALM_SHADE, SIZE, THUMB, THUMB_LIT, THUMB_NAIL, TILT, WRIST, WRIST_Y, angles, elbow, touch, type Piece, type Shape, type Side } from "./hands";
+import { ARM, FINGERS, GAP, HIT, MID_X, PALM, SIZE, THUMB, TILT, WRIST, WRIST_Y, angles, elbow, touch, type Piece, type Shape, type Side } from "./hands";
 
 const FRAME = 160;
 const STEPS = 80;
@@ -39,27 +39,26 @@ ${swing("qc-right", 1)}
 
 const pts = (shape: Shape) => shape.map((p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(" ");
 const fill = (shape: Shape, tone: string) => <polygon points={pts(shape)} fill={tone} stroke={tone} stroke-width="0.6" stroke-linejoin="round" />;
-const skin = (piece: Piece, tone: string, width: number, ...marks: [Shape, string][]) => (
+const SKIN = [ramps.clay[0], ramps.clay[1], ramps.clay[2], ramps.clay[3]] as const;
+
+const skin = (piece: Piece, width: number) => (
   <>
-    {fill(piece.fill, tone)}
-    <For each={marks}>{([shape, mark]) => fill(shape, mark)}</For>
+    {fill(piece.fill, SKIN[1])}
+    <For each={piece.facets}>{([shape, tone]) => fill(shape, SKIN[tone])}</For>
     <For each={piece.lines}>{(line) => <polyline points={pts(line)} fill="none" stroke={palette.ink} stroke-width={width} stroke-linejoin="round" stroke-linecap="round" />}</For>
   </>
 );
 
-const Hand = (props: { side: Side; tones: readonly [string, string, string, string] }) => {
-  const [lit, mid, shade, nail] = props.tones;
-  return (
-    <g class={props.side === 1 ? "qc-right" : "qc-left"}>
-      <g transform={`translate(${MID_X + props.side * GAP} ${WRIST_Y}) scale(${props.side * SIZE} ${SIZE}) rotate(${TILT} ${WRIST[0]} ${WRIST[1]})`}>
-        {skin(ARM, mid, 2)}
-        {skin(PALM, mid, 2, [PALM_LIT, lit], [PALM_SHADE, shade])}
-        <For each={FINGERS}>{(finger, i) => skin(finger, mid, i() === FINGERS.length - 1 ? 2 : 1.5, [FINGER_SHADE[i()], shade], [FINGER_LIT[i()], lit], [NAILS[i()], nail])}</For>
-        {skin(THUMB, mid, 2, [THUMB_LIT, lit], [THUMB_NAIL, nail])}
-      </g>
+const Hand = (props: { side: Side }) => (
+  <g class={props.side === 1 ? "qc-right" : "qc-left"}>
+    <g transform={`translate(${MID_X + props.side * GAP} ${WRIST_Y}) scale(${props.side * SIZE} ${SIZE}) rotate(${TILT} ${WRIST[0]} ${WRIST[1]})`}>
+      {skin(ARM, 2)}
+      {skin(PALM, 2)}
+      <For each={FINGERS}>{(finger, i) => skin(finger, i() === FINGERS.length - 1 ? 2 : 1.5)}</For>
+      {skin(THUMB, 2)}
     </g>
-  );
-};
+  </g>
+);
 
 export default function QuadClap(props: { period?: number; class?: string; beats?: boolean }) {
   return (
@@ -77,8 +76,8 @@ export default function QuadClap(props: { period?: number; class?: string; beats
         </clipPath>
       </defs>
       <g clip-path="url(#qc-frame)">
-        <Hand side={-1} tones={[ramps.clay[0], ramps.clay[1], ramps.clay[2], ramps.moon[2]]} />
-        <Hand side={1} tones={[ramps.clay[0], ramps.clay[1], ramps.clay[2], ramps.moon[2]]} />
+        <Hand side={-1} />
+        <Hand side={1} />
         <For each={SPARK_AT}>
           {(at, i) => (
             <g transform={`translate(${at[0].toFixed(1)} ${at[1].toFixed(1)})`}>

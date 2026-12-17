@@ -25,38 +25,36 @@ const turn = (p: Pt, deg: number, about: Pt): Pt => {
   return [about[0] + dx * c - dy * s, about[1] + dx * s + dy * c];
 };
 
-const arc = (cx: number, cy: number, r: number, from: number, to: number, steps: number): Pt[] =>
-  Array.from({ length: steps + 1 }, (_, i) => {
-    const a = rad(from + ((to - from) * i) / steps);
-    return [cx + r * Math.cos(a), cy + r * Math.sin(a)] as Pt;
-  });
+const lerp = (a: Pt, b: Pt, k: number): Pt => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 
-const digit = (length: number, base: number, tip: number, x: number, y: number, tilt: number, root = 0): Shape => {
-  const r = tip / 2;
-  const top = -(length - r);
-  const pts: Pt[] = [[0.6, root], [0, 0], [-0.7, top * 0.5], ...arc(r, top, r, 180, 360, 10), [base - (base - tip) * 0.6, top * 0.5], [base, 0], [base - 0.6, root]];
-  return pts.map((p) => turn([p[0] + x, p[1] + y], tilt, [x, y]));
+export type Tone = 0 | 1 | 2 | 3;
+export type Piece = { fill: Shape; lines: Shape[]; facets: [Shape, Tone][] };
+
+const digit = (length: number, base: number, tip: number, x: number, y: number, tilt: number): Piece => {
+  const c = tip * 0.38;
+  const B: Pt = [0, 0];
+  const C: Pt = [-0.6, -length * 0.5];
+  const D: Pt = [0, -(length - c)];
+  const E: Pt = [c, -length];
+  const F: Pt = [tip - c, -length];
+  const G: Pt = [tip, -(length - c)];
+  const H: Pt = [base - (base - tip) * 0.6, -length * 0.5];
+  const I: Pt = [base, 0];
+  const out = (shape: Shape) => shape.map((p) => turn([p[0] + x, p[1] + y], tilt, [x, y])).map((p) => turn(p, -BEND, KNUCKLE));
+  const fill = out([[0.6, 4], B, C, D, E, F, G, H, I, [base - 0.6, 4]]);
+  const b1 = lerp(B, I, 0.48);
+  const c1 = lerp(C, H, 0.48);
+  const d1 = lerp(D, G, 0.48);
+  return {
+    fill,
+    lines: [fill.slice(1, -1)],
+    facets: [
+      [out([B, C, D, d1, c1, b1]), 0],
+      [out([b1, c1, d1, G, H, I]), 2],
+      [out([D, E, F, G]), 1],
+    ],
+  };
 };
-
-const nail = (length: number, tip: number, x: number, y: number, tilt: number): Shape => {
-  const r = tip / 2;
-  const top = -(length - r);
-  const pts: Pt[] = [[tip - 0.5, top + 6.5], ...arc(r, top, r - 0.8, 335, 360, 2), [tip - 2.9, top + 0.5], [tip - 3.1, top + 6]];
-  return pts.map((p) => turn([p[0] + x, p[1] + y], tilt, [x, y]));
-};
-
-const bent = (shape: Shape): Shape => shape.map((p) => turn(p, -BEND, KNUCKLE));
-
-export type Piece = { fill: Shape; lines: Shape[] };
-
-export const ARM: Piece = { fill: [[0.5, 4], [17.5, 2], [100, 66], [92, 86]], lines: [[[0.5, 4], [92, 86]], [[17.5, 2], [100, 66]]] };
-const PALM_FILL: Shape = [
-  [0.5, 4], [-0.6, -3], [-1.2, -11], [-1, -24], [-0.3, -35], [0.6, -41.5],
-  [6, -44], [10, -47], [14.5, -46.5], [17.8, -43], [19, -36], [19, -22], [18.4, -10], [17.5, 2],
-];
-export const PALM: Piece = { fill: PALM_FILL, lines: [PALM_FILL.slice(0, 6), PALM_FILL.slice(9)] };
-export const PALM_LIT: Shape = [[2, 2], [1, -11], [1.2, -24], [2, -37], [6, -40], [7, -26], [6.5, -8]];
-export const PALM_SHADE: Shape = [[17.8, -43], [19, -36], [19, -22], [18.4, -10], [17.5, 2], [15, 1.5], [16, -12], [16.4, -26], [15.6, -40]];
 
 const FINGER_SET = [
   { length: 30, base: 9, tip: 7.8, x: 9, tilt: 6 },
@@ -64,20 +62,37 @@ const FINGER_SET = [
   { length: 41.5, base: 10.2, tip: 8.9, x: 3.1, tilt: 1.5 },
   { length: 38.5, base: 11, tip: 9.4, x: 0.2, tilt: 0 },
 ];
-const FINGER_FILL: Shape[] = FINGER_SET.map((f) => bent(digit(f.length, f.base, f.tip, f.x, -40.5, f.tilt, 4)));
-export const FINGERS: Piece[] = FINGER_FILL.map((fill) => ({ fill, lines: [fill.slice(1, -1)] }));
-export const FINGER_LIT: Shape[] = FINGER_SET.map((f) => bent(digit(f.length - 3.5, f.base * 0.3, f.tip * 0.32, f.x + 1.4, -42.5, f.tilt)));
-export const FINGER_SHADE: Shape[] = FINGER_SET.map((f) => bent(digit(f.length - 2, f.base * 0.28, f.tip * 0.3, f.x + f.base * 0.66, -42.5, f.tilt)));
-export const NAILS: Shape[] = FINGER_SET.map((f) => bent(nail(f.length, f.tip, f.x, -40.5, f.tilt)));
+export const FINGERS: Piece[] = FINGER_SET.map((f) => digit(f.length, f.base, f.tip, f.x, -40.5, f.tilt));
 
-const THUMB_FILL: Shape = [
-  [1.4, 3], [0.4, -6], [0, -15], [0.4, -24], ...arc(5.4, -28.5, 4.8, 180, 345, 8), [10.6, -22], [11.2, -13], [12.6, -5], [14.8, 2.5],
-];
-export const THUMB: Piece = { fill: THUMB_FILL, lines: [THUMB_FILL.slice(5, -2)] };
-export const THUMB_LIT: Shape = [[2.2, 0], [1.4, -12], [1.8, -24], [3.6, -29.5], [5, -24], [4.6, -10]];
-export const THUMB_NAIL: Shape = [[9.7, -24.5], ...arc(5.4, -28.5, 4.0, 300, 345, 3), [7.7, -27.5], [7.9, -24]];
+export const ARM: Piece = {
+  fill: [[0.5, 4], [17.5, 2], [100, 66], [92, 86]],
+  lines: [[[0.5, 4], [92, 86]], [[17.5, 2], [100, 66]]],
+  facets: [[[[0.5, 4], [9, 3], [96, 76], [92, 86]], 1], [[[9, 3], [17.5, 2], [100, 66], [96, 76]], 2]],
+};
 
-const PARTS = { palm: PALM.fill, arm: ARM.fill, pinky: FINGER_FILL[0], ring: FINGER_FILL[1], middle: FINGER_FILL[2], index: FINGER_FILL[3], thumb: THUMB.fill };
+const PALM_FILL: Shape = [[0.5, 4], [-1.2, -11], [-1, -26], [0.6, -41.5], [6, -44], [10, -47], [14.5, -46.5], [17.8, -43], [19, -30], [18.4, -10], [17.5, 2]];
+export const PALM: Piece = {
+  fill: PALM_FILL,
+  lines: [PALM_FILL.slice(0, 4), PALM_FILL.slice(7)],
+  facets: [
+    [[[-1, -26], [0.6, -41.5], [6, -44], [10, -47], [11, -28]], 0],
+    [[[11, -28], [10, -47], [14.5, -46.5], [17.8, -43], [19, -30]], 3],
+    [[[11, -28], [19, -30], [18.4, -10], [17.5, 2], [11, 2]], 2],
+  ],
+};
+
+const THUMB_FILL: Shape = [[1.4, 3], [0, -15], [0.6, -27], [3, -33], [7.5, -33.5], [10.4, -28], [11.4, -18], [13.2, -6], [15, 2.5]];
+export const THUMB: Piece = {
+  fill: THUMB_FILL,
+  lines: [THUMB_FILL.slice(2, 8)],
+  facets: [
+    [[[1.4, 3], [0, -15], [0.6, -27], [3, -33], [6.5, -27], [7, 3]], 0],
+    [[[6.5, -27], [3, -33], [7.5, -33.5], [10.4, -28]], 1],
+    [[[7, 3], [6.5, -27], [10.4, -28], [11.4, -18], [13.2, -6], [15, 2.5]], 2],
+  ],
+};
+
+const PARTS = { palm: PALM.fill, arm: ARM.fill, pinky: FINGERS[0].fill, ring: FINGERS[1].fill, middle: FINGERS[2].fill, index: FINGERS[3].fill, thumb: THUMB.fill };
 type Part = keyof typeof PARTS;
 
 export const angles = (t: number) => {
