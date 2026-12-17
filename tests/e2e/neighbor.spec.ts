@@ -97,9 +97,11 @@ test("a visitor already past both rungs gets the complaint on the next press and
 
 test("the neighbor talks through the intercom, opens the door after the cease and desist, and you walk in", async ({ page }) => {
   test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    if (localStorage.getItem("pocket") === null) localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["neighbor-noise-complaint"], found: ["neighbor-noise-complaint"], held: null }));
+  });
   await page.goto("/");
   await page.evaluate(() => {
-    localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["neighbor-noise-complaint"], found: ["neighbor-noise-complaint"], held: null }));
     const h = { edge: "stage-door", offset: [0, 0, 0], yaw: 0, pitch: 0, velocity: [0, 0, 0] };
     history.pushState({ handoff: h }, "", "/moon");
     dispatchEvent(new PopStateEvent("popstate", { state: { handoff: h } }));

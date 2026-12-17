@@ -22,11 +22,14 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 test("the door holds you until it slides open, then the mittens wait for his whole welcome", async ({ page }) => {
   test.setTimeout(150_000);
-  await page.goto("/");
-  await page.evaluate(() => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("pocket") !== null) return;
     const ids = ["neighbor-noise-complaint", "neighbor-cease-and-desist"];
     localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ids, found: ids, held: null }));
     localStorage.setItem("neighbor", JSON.stringify({ v: 1, heard: ["complaint"], knocks: 0 }));
+  });
+  await page.goto("/");
+  await page.evaluate(() => {
     const h = { edge: "stage-door", offset: [0, 0, 0], yaw: 0, pitch: 0, velocity: [0, 0, 0] };
     history.pushState({ handoff: h }, "", "/moon");
     dispatchEvent(new PopStateEvent("popstate", { state: { handoff: h } }));
