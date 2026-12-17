@@ -63,7 +63,9 @@ try {
         const sy = box.height / c.height;
         const stem = window.__plant.stem();
         const xs = stem.map((p) => p[0]);
+        const card = document.querySelector("[data-testid=blurb]").getBoundingClientRect();
         return {
+          card: { left: card.left, right: card.right, top: card.top, bottom: card.bottom },
           fit: Number(c.dataset.fit),
           leaves: Number(c.dataset.leaves),
           plantHeight: Number(c.dataset.height),
@@ -72,19 +74,21 @@ try {
           stemX: xs[0] ?? null,
         };
       });
-      const ok = m.ink.left >= 0 && m.ink.right <= width && (process.env.TOP || m.ink.bottom <= height) && m.stemLean !== null && m.stemLean < 0.5;
-      rows.push({ n, width, height, name, ok, ...m });
+      const edge = width - m.ink.right;
+      const clear = m.ink.left - m.card.right;
+      const ok = m.ink.left >= 0 && edge >= 8 && clear >= 0 && (process.env.TOP || m.ink.bottom <= height) && m.stemLean !== null && m.stemLean < 0.5;
+      rows.push({ n, width, height, name, ok, edge, clear, ...m });
       console.log(JSON.stringify(rows.at(-1)));
       await page.close();
     }
   writeFileSync(`${out}/sweep.json`, JSON.stringify(rows, null, 1));
-  console.log("size | claps | fit | ink left | ink right gap | pot bottom gap | stem lean | ok");
-  for (const r of rows) console.log(`${r.width}x${r.height} | ${r.n} | ${r.fit} | ${r.ink.left.toFixed(0)} | ${(r.width - r.ink.right).toFixed(1)} | ${(r.height - r.ink.bottom).toFixed(1)} | ${r.stemLean?.toFixed(2)} | ${r.ok}`);
+  console.log("size | claps | fit | card right | ink left | card clearance | edge gap | pot bottom gap | stem lean | ok");
+  for (const r of rows) console.log(`${r.width}x${r.height} | ${r.n} | ${r.fit} | ${r.card.right.toFixed(0)} px | ${r.ink.left.toFixed(0)} px | ${r.clear.toFixed(1)} px | ${r.edge.toFixed(1)} px | ${(r.height - r.ink.bottom).toFixed(1)} px | ${r.stemLean?.toFixed(2)} px | ${r.ok}`);
   if (rows.some((r) => !r.ok)) process.exitCode = 1;
   for (const n of counts) {
     const mine = rows.filter((r) => r.n === n);
     const html = `<body style="margin:0;background:#222;display:flex;flex-wrap:wrap;gap:6px;padding:6px;font:12px sans-serif;color:#eee">${mine
-      .map((r) => `<figure style="margin:0"><img src="${r.name}.png" style="height:300px;display:block"><figcaption>${r.width}x${r.height} fit ${r.fit} ${r.ok ? "ok" : "FAIL"}</figcaption></figure>`)
+      .map((r) => `<figure style="margin:0"><img src="${r.name}.png" style="height:300px;display:block"><figcaption>${r.width}x${r.height} fit ${r.fit} clear ${r.clear.toFixed(0)}px edge ${r.edge.toFixed(0)}px ${r.ok ? "ok" : "FAIL"}</figcaption></figure>`)
       .join("")}</body>`;
     writeFileSync(`${out}/sheet-${n}.html`, html);
     const page = await browser.newPage({ viewport: { width: 2400, height: 900 } });
