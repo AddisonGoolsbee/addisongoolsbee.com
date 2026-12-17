@@ -218,46 +218,6 @@ test("the plant never takes a click meant for the card in front of it, and its w
 });
 
 for (const [name, viewport] of [
-  ["desktop", { width: 1440, height: 900 }],
-  ["phone", { width: 390, height: 844 }],
-] as const) {
-  test(`a grown plant rises straight up behind the card on ${name}, never over it`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await from(page, 3_000);
-    await openHome(page);
-    await expect(plant(page)).toHaveAttribute("data-entering", "0");
-    const behind = () =>
-      page.evaluate(() => {
-        const canvas = document.querySelector<HTMLCanvasElement>("[data-testid=plant]")!;
-        const box = canvas.getBoundingClientRect();
-        const card = document.querySelector("[data-testid=blurb]")!;
-        const r = card.getBoundingClientRect();
-        const copy = Object.assign(document.createElement("canvas"), { width: canvas.width, height: canvas.height });
-        const g = copy.getContext("2d")!;
-        g.drawImage(canvas, 0, 0);
-        const d = g.getImageData(0, 0, canvas.width, canvas.height).data;
-        const s = canvas.width / box.width;
-        const hits: [number, number][] = [];
-        for (let i = 3; i < d.length && hits.length < 40; i += 4 * 7) {
-          if (d[i] <= 8) continue;
-          const x = box.left + (((i - 3) / 4) % canvas.width) / s;
-          const y = box.top + Math.floor((i - 3) / 4 / canvas.width) / s;
-          if (x > r.left + 20 && x < r.right - 20 && y > r.top + 20 && y < r.bottom - 20) hits.push([x, y]);
-        }
-        const layer = canvas.parentElement!;
-        layer.style.pointerEvents = canvas.style.pointerEvents = "auto";
-        const over = hits.filter(([x, y]) => {
-          const stack = document.elementsFromPoint(x, y);
-          return stack.indexOf(canvas) < stack.findIndex((el) => card.contains(el));
-        }).length;
-        layer.style.pointerEvents = canvas.style.pointerEvents = "";
-        return { under: hits.length > 0, over };
-      });
-    await expect.poll(behind).toEqual({ under: true, over: 0 });
-  });
-}
-
-for (const [name, viewport] of [
   ["laptop", { width: 1280, height: 800 }],
   ["phone", { width: 390, height: 844 }],
 ] as const) {

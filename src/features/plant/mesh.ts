@@ -1,6 +1,6 @@
 import { ramps, rgb, type PaletteName } from "../../palette";
 import type { Mesh, V } from "../moon/mesh";
-import { branchYaw, FLOWER_AT, heightAt, leaf, leafY, leafYaw, maturity, radius, rand, ROOM, spacing, stemAt, twigOf, type Kind, type Leaf } from "./model";
+import { bandKey, branchYaw, FLOWER_AT, heightAt, leaf, leafY, leafYaw, maturity, poseOf, radius, rand, ROOM, spacing, stemAt, twigOf, type Kind, type Leaf } from "./model";
 
 const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -438,8 +438,12 @@ function addLeaf(t: Tris, k: number, h: number, o: Open) {
   const d = stemTangent(spec.y);
   const r = radius(spec.y, h);
   const size = maturity(k, h);
-  leafAt(t, spec, at, d, r, size, o, leafYaw(spec));
-  if (spec.twin) leafAt(t, { ...spec, k: k + 100_000, special: null }, at, d, r, size, o, leafYaw(spec, spec.yaw + Math.PI), k);
+  const [yaw, rise] = poseOf(spec, leafYaw(spec));
+  leafAt(t, { ...spec, rise }, at, d, r, size, o, yaw);
+  if (spec.twin) {
+    const [back, up] = poseOf(spec, leafYaw(spec, spec.yaw + Math.PI));
+    leafAt(t, { ...spec, k: k + 100_000, special: null, rise: up }, at, d, r, size, o, back, k);
+  }
   if (spec.branch) branch(t, spec, at, d, r, size, o);
 }
 
@@ -468,7 +472,7 @@ const firstLeaf = (y: number) => {
 const KEEP = 800;
 const built = new Map<string, { mesh: Mesh; hits: Hit[] }>();
 function still(k: number, h: number) {
-  const key = `${k}|${h}`;
+  const key = `${k}|${h}|${bandKey()}`;
   let part = built.get(key);
   if (!part) {
     const t = new Tris();

@@ -12,7 +12,7 @@ import { createMoonRenderer, type Body } from "../moon/renderer";
 import { entranceEnd, LEAF_OPEN, potPose, REST, stemHeight } from "./entrance";
 import { clearFx, dewdrop, noteMark, paperPlane } from "./fx";
 import { eventTris, isSeed, leafBase, POT, potMesh, SECTION, SEED_Y, SEEDS, sectionTris, tipStart, tipTris, toMesh, type Hit, type Open } from "./mesh";
-import { FLOWER_AT, heightAt, leaf, leafY, leavesAt } from "./model";
+import { FLOWER_AT, heightAt, leaf, leafY, leavesAt, setBand } from "./model";
 import { center, pick, toScreen, type View } from "./pick";
 import { leafPerches, setPlantPerches } from "./perches";
 import { plantBoxes, plantSpot, potRight } from "./spot";
@@ -137,7 +137,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     let dirty = true;
     let w = 0;
     let vh = 0;
-    let right = potRight(0, 1);
+    let right = potRight(1);
     let fit = 1;
     let ground = 0;
     let bottom = 0;
@@ -223,7 +223,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     };
     const taken = () => {
       const el = document.querySelector("[data-testid=backstage-corner]");
-      return el ? Math.round(window.innerWidth - el.getBoundingClientRect().left) : 0;
+      return el ? Math.round(window.innerHeight - el.getBoundingClientRect().top) : 0;
     };
     let stale = true;
     let box: Box | null = null;
@@ -242,7 +242,13 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       const ask = JSON.stringify([window.innerWidth, vh, ground, corner, box && [box.left, box.top, box.right, box.bottom].map(Math.round), leaves, target]);
       if (ask === asked) return;
       asked = ask;
-      const spot = plantSpot(window.innerWidth, vh, ground, corner);
+      const spot = plantSpot(window.innerWidth, vh, ground + corner, box);
+      if (setBand(spot.band)) {
+        sections.clear();
+        posed.clear();
+        tipKey = "";
+        perched = null;
+      }
       setPlantRoom({ plant: plantBoxes(window.innerWidth, vh, leaves, target, spot), card: box });
       right = spot.right;
       bottom = spot.bottom;

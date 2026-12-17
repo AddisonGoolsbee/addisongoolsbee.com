@@ -111,6 +111,42 @@ export function leafYaw(s: Leaf, yaw = s.yaw, room = ROOM) {
   if (out === undefined) turned.set(key, (out = turn()));
   return out;
 }
+export interface Band {
+  lo: number;
+  hi: number;
+  left: number;
+}
+let band: Band | null = null;
+export const bandKey = () => (band ? `${band.lo}|${band.hi}|${band.left}` : "");
+const posed = new Map<string, [number, number]>();
+export function setBand(next: Band | null) {
+  const before = bandKey();
+  band = next;
+  if (bandKey() === before) return false;
+  posed.clear();
+  return true;
+}
+
+export const STEEPEST = 1.3;
+const FLATTEN = 0.35;
+export function poseOf(s: Leaf, yaw: number): [number, number] {
+  if (!band || s.y - 0.6 * s.length > band.hi || s.y + LEAF_REACH * s.length < band.lo || Math.cos(yaw) >= 0) return [yaw, s.rise];
+  const key = `${s.k}|${yaw}`;
+  let out = posed.get(key);
+  if (!out) {
+    const stalk = 4 + 0.6 * (9 + 0.025 * s.y);
+    const reach = (p: number, r: number) => -Math.cos(p) * Math.cos(r) * s.length * LEAF_REACH + Math.abs(Math.sin(p)) * sideOf(s) * s.length + stalk;
+    if (reach(yaw, s.rise) <= band.left) out = [yaw, s.rise];
+    else {
+      const flat = Math.PI + Math.atan2(Math.sin(yaw - Math.PI), Math.cos(yaw - Math.PI)) * FLATTEN;
+      const cos = (band.left - Math.abs(Math.sin(flat)) * sideOf(s) * s.length - stalk) / (-Math.cos(flat) * s.length * LEAF_REACH);
+      out = [flat, Math.max(s.rise, Math.min(STEEPEST, Math.acos(Math.min(1, Math.max(0, cos)))))];
+    }
+    posed.set(key, out);
+  }
+  return out;
+}
+
 export const branchYaw = (s: Leaf) => turnIn(s.yaw + Math.PI, twigOf(s), sideOf(s) * s.length * 0.6);
 
 export function leaf(k: number): Leaf {
