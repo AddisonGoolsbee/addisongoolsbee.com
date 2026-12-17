@@ -113,7 +113,7 @@ test("scrolling up climbs a plant taller than the screen and scrolling down come
   await expect(plant(page)).toHaveAttribute("data-climb", "800");
   await expect(page.locator(".sky")).toHaveCSS("top", "800px");
   await page.mouse.wheel(0, -100_000);
-  await expect.poll(async () => Number(await plant(page).getAttribute("data-climb"))).toBeGreaterThan(900);
+  await expect.poll(async () => Number(await plant(page).getAttribute("data-climb"))).toBeGreaterThan(1500);
   await page.mouse.wheel(0, 100_000);
   await expect(plant(page)).toHaveAttribute("data-climb", "0");
   await expect(page.locator(".sky")).toHaveCSS("top", "0px");
