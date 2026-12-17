@@ -310,64 +310,34 @@ body {
   }
 
   @container clap (min-width: 29rem) {
-    .clap-block:not([data-sides]) {
+    .clap-block {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       column-gap: 0.75rem;
-      row-gap: 0.625rem;
+      row-gap: 0.375rem;
       align-items: center;
       padding-bottom: 0;
     }
 
-    .clap-block:not([data-sides]) > .clap-gem {
+    .clap-block > .clap-gem {
       grid-area: 1 / 2;
     }
 
-    .clap-block:not([data-sides]) > .clap-stats,
-    .clap-block:not([data-sides]) > [data-juggle-counters] {
-      grid-area: 1 / 3;
-      justify-self: start;
-      align-items: flex-start;
-      text-align: left;
-    }
-
-    .clap-block:not([data-sides]) > .clap-switches {
-      grid-area: 1 / 1;
-      justify-self: end;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 0.25rem;
-    }
-  }
-
-  @container clap (min-width: 38rem) {
     .clap-block[data-sides] {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-      column-gap: 0.75rem;
-      row-gap: 0.625rem;
-      align-items: center;
-      padding-bottom: 0;
+      padding-top: 0.5rem;
     }
 
     .clap-block[data-sides] > .clap-gem {
-      grid-area: 1 / 2;
       margin-inline: 2.75rem;
     }
 
-    .clap-block[data-sides] > .clap-stats,
-    .clap-block[data-sides] > [data-juggle-counters] {
-      grid-area: 1 / 3;
-      justify-self: start;
-      align-items: flex-start;
-      text-align: left;
+    .clap-block > .clap-stats,
+    .clap-block > [data-juggle-counters] {
+      grid-area: 2 / 1 / 3 / 4;
+      justify-self: center;
     }
 
-    .clap-block[data-sides] > .clap-stats {
-      margin-left: 2.25rem;
-    }
-
-    .clap-block[data-sides] > .clap-switches {
+    .clap-block > .clap-switches {
       grid-area: 1 / 1;
       justify-self: end;
       flex-direction: column;
