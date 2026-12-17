@@ -7,11 +7,12 @@ export interface Recording {
   db: number;
   start?: true;
   find?: string;
+  prize?: true;
 }
 
 export const RECORDINGS: readonly Recording[] = [
   { id: "clair-de-lune", title: "Clair de Lune", seconds: 303.07, db: -10, start: true },
-  { id: "moonlight-sonata", title: "Moonlight Sonata", seconds: 331.55, db: 0, start: true },
+  { id: "moonlight-sonata", title: "Moonlight Sonata", seconds: 331.55, db: 0, prize: true },
   { id: "nocturne-op9-2", title: "Nocturne Op. 9 No. 2", seconds: 269.35, db: -12.3, find: "home-collapse" },
   { id: "gymnopedie-1", title: "Gymnopédie No. 1", seconds: 181.44, db: -6.5, find: "moon-over-the-horizon" },
   { id: "prelude-in-c", title: "Prelude in C", seconds: 145.14, db: 0.5, find: "token" },

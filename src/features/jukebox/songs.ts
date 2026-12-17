@@ -9,6 +9,8 @@ export interface Song {
   title: string;
   start?: true;
   find?: string;
+  // Held for a future secret: no one is given it yet, and anyone who already has it keeps it. Swap it for a find to give it out.
+  prize?: true;
   db?: number;
   load: () => Promise<Track>;
 }
@@ -18,11 +20,11 @@ const starters = () => import("./starters");
 
 export const SONGS: readonly Song[] = [
   { id: "comet-hop", title: "Comet Hop", start: true, load: () => starters().then((m) => m.cometHop) },
-  { id: "five-moons", title: "Five Moons", start: true, load: () => import("./originals/five-moons").then((m) => m.fiveMoons) },
-  { id: "saucer-lounge", title: "Saucer Lounge", start: true, load: () => import("./originals/saucer-lounge").then((m) => m.saucerLounge) },
-  { id: "soft-landing", title: "Soft Landing", start: true, load: () => import("./originals/soft-landing").then((m) => m.softLanding) },
+  { id: "five-moons", title: "Five Moons", prize: true, load: () => import("./originals/five-moons").then((m) => m.fiveMoons) },
+  { id: "saucer-lounge", title: "Saucer Lounge", prize: true, load: () => import("./originals/saucer-lounge").then((m) => m.saucerLounge) },
+  { id: "soft-landing", title: "Soft Landing", prize: true, load: () => import("./originals/soft-landing").then((m) => m.softLanding) },
   { id: "the-plant", title: "Plant Song", start: true, load: () => import("../plant/song").then((m) => m.plantTrack) },
-  ...RECORDINGS.map((r): Song => ({ id: r.id, title: r.title, start: r.start, find: r.find, load: async () => recording(r) })),
+  ...RECORDINGS.map((r): Song => ({ id: r.id, title: r.title, start: r.start, find: r.find, prize: r.prize, load: async () => recording(r) })),
   { id: "low-orbit", title: "Low Orbit", find: "moon-orbit-tag", load: () => starters().then((m) => m.lowOrbit) },
   { id: "night-shift", title: "Night Shift", find: "home-backstage", db: 0.7, load: () => tracks().then((m) => m.nightShift) },
   { id: "out-of-phase", title: "Out of Phase", find: "projects-outside", load: () => import("./originals/out-of-phase").then((m) => m.outOfPhase) },
@@ -92,7 +94,7 @@ function save(next: Saved) {
 save(parseJukebox(localStorage.getItem(JUKEBOX_STORE), pocket.found(JUKEBOX_RUNG)));
 
 export function addSong(id: string) {
-  song(id);
+  if (song(id).prize) throw new Error(`${id} is a prize no secret gives out yet`);
   const now = state();
   if (now.songs.includes(id)) return false;
   save({ songs: [...now.songs, id], fresh: [...now.fresh, id] });
