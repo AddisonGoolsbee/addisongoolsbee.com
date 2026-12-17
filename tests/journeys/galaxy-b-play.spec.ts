@@ -59,12 +59,12 @@ test("cube: six switches on six faces open the cage", async ({ page, play }) => 
   const M = "/src/worlds/galaxy/planets/cube.ts";
   const p = await g.points<Record<string, V | V[] | number>>(
     M,
-    `(() => { const { ARRIVE: A, ONWARD: O, TOP: T, BOTTOM: B, SWEEPER: S, THORNY: N, onCube: on, LANE_CELLS, laneSpot, SWEEP, TOWER, PILLAR, DIE } = mod; return {
+    `(() => { const { ARRIVE: A, ONWARD: O, TOP: T, BOTTOM: B, SWEEPER: S, THORNY: N, onCube: on, LANE_CELLS, laneSpot, SWEEP, TOWER, PILLAR, PILLAR_AT, DIE } = mod; return {
       plate: on(A, 1.8, 1.4).at, aCorner: on(A, -4, 4).at, sCorner: on(S, -3.8, -3.8).at, drum: on(S, 0, 0, SWEEP.high).at, sOut: on(S, -4, -4).at, bIn: on(B, 4, 4).at,
       towerStand: on(B, 0, 1.5).at, towerAway: on(B, 0, 4).at, bToN: on(B, 3, -4.2).at, strip: on(N, -4.75, 3).at,
       lane: LANE_CELLS.map(([i, j]) => laneSpot(i, j).at), stripOut: on(N, -4.75, 4.75).at, aFromN: on(A, -4.3, -1).at, aToT: on(A, 4, -2.5).at, tIn: on(T, 4, 4).at,
       check: on(T, -3, 3).at, pillar: on(T, 0, 0, PILLAR.high).at, tToO: on(T, -4.2, 0).at, oIn: on(O, 4, 0).at, cage: on(O).at, period: DIE.period, sweep: SWEEP.period,
-      corner: on(S, -4, -4).at.clone().sub(on(S).at).normalize(), S,
+      pillarBase: on(T, PILLAR_AT[0], PILLAR_AT[1]).at, round: [on(T, 1.5, 2.8).at, on(T, 1.5, -2.8).at],
       corners: [T, B].flatMap((n) => [[5, 5], [5, -5], [-5, 5], [-5, -5]].map(([a, b]) => on(n, a, b).at)),
     }; })()`,
   );
@@ -78,29 +78,21 @@ test("cube: six switches on six faces open the cage", async ({ page, play }) => 
   expect(await g.walk(one("aCorner"))).toBe(true);
   expect(await g.walk(one("sCorner"), { near: 0.4, pulse: 120 })).toBe(true);
   await g.shot(shots("cube-1-sweeper"));
-  const beamAngle = async () => {
-    const t = (await g.seen()).t;
-    const arm = await g.points<V>(M, `mod.armAt(${t})`);
-    const c = one("corner");
-    const n = one("S");
-    const x = arm[0] * c[0] + arm[1] * c[1] + arm[2] * c[2];
-    const cr = [arm[1] * c[2] - arm[2] * c[1], arm[2] * c[0] - arm[0] * c[2], arm[0] * c[1] - arm[1] * c[0]];
-    const y = cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2];
-    return Math.atan2(y, x);
-  };
-  const a0 = await beamAngle();
-  await play.sleep(150);
-  const spin = Math.sign(Math.sin((await beamAngle()) - a0));
   const justPassed = async () => {
-    for (let i = 0; i < 200; i++) {
-      const a = ((((await beamAngle()) * -spin) % Math.PI) + Math.PI) % Math.PI;
-      if (a > Math.PI - 0.3 && a < Math.PI - 0.05) {
-        console.log("beam phase", a.toFixed(2), "spin", spin);
-        return true;
-      }
-      await play.sleep(20);
-    }
-    return false;
+    const now = (await g.seen()).t;
+    const at = await g.points<number>(
+      M,
+      `(() => { const { armAt, onCube, SWEEPER: n } = mod; const c = onCube(n, -4, -4).at.clone().sub(onCube(n).at).normalize();
+        const angle = (t) => { const arm = armAt(t); return Math.atan2(arm.clone().cross(c).dot(n), arm.dot(c)); };
+        const spin = Math.sign(Math.sin(angle(${now} + 0.05) - angle(${now})));
+        const phase = (t) => (((angle(t) * -spin) % Math.PI) + Math.PI) % Math.PI;
+        for (let k = 1; k <= 600; k++) { const t = ${now} + k / 120; const a = phase(t); if (a > Math.PI - 0.3 && a < Math.PI - 0.05) return t; }
+        return -1; })()`,
+    );
+    if (at < 0) return false;
+    await page.waitForFunction((end) => Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset.t) >= end, at, { timeout: 30_000, polling: "raf" });
+    console.log("beam passed at", at.toFixed(2), "after", (at - now).toFixed(2), "s");
+    return true;
   };
   await g.face(one("drum"));
   expect(await justPassed()).toBe(true);
@@ -186,6 +178,13 @@ test("cube: six switches on six faces open the cage", async ({ page, play }) => 
   const down = await g.seen();
   expect(down.up[1], "dropping off the die lands you back on the cube's top").toBeGreaterThan(0.9);
   expect(await state("cubeOpen")).toBe("true");
+  const toward = one("tToO").map((c, i) => c - down.pos[i]);
+  const off = one("pillarBase").map((c, i) => c - down.pos[i]);
+  const k = Math.max(0, Math.min(1, toward.reduce((x, c, i) => x + c * off[i], 0) / toward.reduce((x, c) => x + c * c, 0)));
+  if (Math.hypot(...off.map((c, i) => c - toward[i] * k)) < 1.5) {
+    const round = (p.round as V[]).sort((a, b) => Math.hypot(...a.map((c, i) => c - down.pos[i])) - Math.hypot(...b.map((c, i) => c - down.pos[i])))[0];
+    expect(await g.walk(round), "round the pillar when it stands between the drop and the onward edge").toBe(true);
+  }
   expect(await g.walk(one("tToO"))).toBe(true);
   expect(await g.walk(one("oIn"))).toBe(true);
   expect(await g.walk(one("cage"), { near: 0.4 })).toBe(true);
