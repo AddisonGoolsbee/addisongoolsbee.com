@@ -639,7 +639,8 @@ export const ewer: Planet = {
       }
       return Infinity;
     };
-    b.frame((_dt, t) => {
+    const toEye = new Vector3();
+    b.frame((_dt, t, eye) => {
       const c = b.character;
       const feet = c.feet;
       const air = !c.grounded;
@@ -655,11 +656,11 @@ export const ewer: Planet = {
       warn.visible = left > 0 && left <= WARN.ahead;
       aloft.visible = warn.visible && air;
       if (!warn.visible) return;
-      const urge = 1 - left / WARN.ahead;
+      const urge = air ? 1 : 1 - left / WARN.ahead;
       warn.position.copy(below).addScaledVector(facing, 0.06);
       warn.quaternion.copy(flat.setFromUnitVectors(Z, facing));
       aloft.position.copy(feet);
-      aloft.quaternion.copy(flat.setFromUnitVectors(Z, c.up));
+      aloft.quaternion.copy(flat.setFromUnitVectors(Z, toEye.copy(eye).sub(feet).normalize()));
       ripples.forEach((m, i) => {
         const k = ((b.reduced ? 0.5 : 0.9 + 1.6 * urge) * t + i / WARN.rings) % 1;
         m.scale.setScalar(0.4 + WARN.wide * k);
