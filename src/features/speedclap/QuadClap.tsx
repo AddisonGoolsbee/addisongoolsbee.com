@@ -1,87 +1,61 @@
 import { For } from "solid-js";
 import { palette, ramps } from "../../palette";
+import { ARM, FINGER_LIT, FINGER_SHADE, FINGERS, GAP, HIT, MID_X, NAILS, PALM, PALM_LIT, PALM_SHADE, SIZE, THUMB, THUMB_LIT, THUMB_NAIL, TILT, WRIST, WRIST_Y, angles, elbow, touch, type Piece, type Shape, type Side } from "./hands";
 
-const MID_X = 131;
-const WRIST_Y = 144;
-const SIZE = 1.25;
-const SLIDE = 26;
 const FRAME = 160;
-const OPEN = 12;
-const TILT = 7;
-const HIT = [0.1, 0.35, 0.6, 0.85];
+const STEPS = 80;
 const LABELS = ["palm", "fingers", "palm", "fingers"];
-
-const PALM = "0,0 0,-40 21,-43 27,-20 24,0";
-const PALM_LIT = "0,0 0,-40 10,-41 11,0";
-const PALM_DARK = "24,0 27,-20 18,-21 16,0";
-const FINGERS = "0,-40 0,-80 4,-86 12,-86 15,-80 20,-43";
-const FINGERS_LIT = "0,-40 0,-80 4,-86 7,-86 7,-40";
-const KNUCKLE = "0,-40 20,-43 19,-48 0,-45";
-const JOINT = "0,-61 17,-63 16,-66 0,-64";
-const THUMB = "4,-3 16,-12 15,-31 7,-41 2,-39";
-const THUMB_DARK = "16,-12 15,-31 11,-36 10,-10";
-const ARM = "0,0 24,0 58,70 30,78";
-const ARM_DARK = "15,0 24,0 58,70 46,73";
 const SPARK = "0,-9 3,-3 9,0 3,3 0,9 -3,3 -9,0 -3,-3";
+const SPARK_AT = HIT.map((t) => touch(t).at);
 
-const SPARK_AT = [0, -SLIDE, 0, -SLIDE].map((dy) => WRIST_Y - 20 * SIZE + dy);
+const swing = (name: string, side: Side) => {
+  const frames = Array.from({ length: STEPS + 1 }, (_, i) => {
+    const deg = angles(i / STEPS)[side === 1 ? "right" : "left"];
+    return `${((100 * i) / STEPS).toFixed(2)}% { transform: rotate(${deg.toFixed(3)}deg); }`;
+  });
+  return `@keyframes ${name} { ${frames.join(" ")} }`;
+};
 
-const pose = (name: string, side: 1 | -1, ys: number[]) => {
-  const at = (x: number, y: number) => `transform: translate(${x * side}px, ${y}px);`;
-  const [c1, c2, c3, c4] = ys;
-  return `@keyframes ${name} {
-  0%, 100% { ${at(OPEN, (c4 + c1) / 2)} animation-timing-function: cubic-bezier(.6,0,1,.7); }
-  10% { ${at(0, c1)} animation-timing-function: cubic-bezier(0,.4,.4,1); }
-  22% { ${at(OPEN, (c1 + c2) / 2)} animation-timing-function: cubic-bezier(.6,0,1,.7); }
-  35% { ${at(0, c2)} animation-timing-function: cubic-bezier(0,.4,.4,1); }
-  47% { ${at(OPEN, (c2 + c3) / 2)} animation-timing-function: cubic-bezier(.6,0,1,.7); }
-  60% { ${at(0, c3)} animation-timing-function: cubic-bezier(0,.4,.4,1); }
-  72% { ${at(OPEN, (c3 + c4) / 2)} animation-timing-function: cubic-bezier(.6,0,1,.7); }
-  85% { ${at(0, c4)} animation-timing-function: cubic-bezier(0,.4,.4,1); }
-}`;
+const origin = (side: Side) => {
+  const [x, y] = elbow(side);
+  return `transform-box: view-box; transform-origin: ${x.toFixed(2)}px ${y.toFixed(2)}px;`;
 };
 
 const css = (period: number) => `
 .qc { --qc: ${period}ms; }
-.qc-rock { transform-box: view-box; transform-origin: ${MID_X}px ${FRAME}px; animation: qc-rock var(--qc) ease-in-out infinite; }
-.qc-left { animation: qc-left var(--qc) linear infinite; }
-.qc-right { animation: qc-right var(--qc) linear infinite; }
+.qc-left { ${origin(-1)} animation: qc-left var(--qc) linear infinite; }
+.qc-right { ${origin(1)} animation: qc-right var(--qc) linear infinite; }
 .qc-spark, .qc-beat { animation: var(--qc) linear infinite; animation-delay: calc(var(--qc) * var(--at) - var(--qc) * 0.05); }
 .qc-spark { animation-name: qc-spark; transform: scale(0); transform-box: fill-box; transform-origin: center; }
 .qc-beat { animation-name: qc-beat; }
-@keyframes qc-rock { 0%, 100% { transform: rotate(0deg); } 10%, 35% { transform: rotate(${-TILT}deg); } 47% { transform: rotate(0deg); } 60%, 85% { transform: rotate(${TILT}deg); } }
-${pose("qc-left", -1, [0, SLIDE, 0, -SLIDE])}
-${pose("qc-right", 1, [0, -SLIDE, 0, SLIDE])}
+${swing("qc-left", -1)}
+${swing("qc-right", 1)}
 @keyframes qc-spark { 0%, 4% { transform: scale(0); } 5% { transform: scale(1.15); } 11% { transform: scale(0.9); } 16%, 100% { transform: scale(0); } }
 @keyframes qc-beat { 0%, 4% { fill: ${palette["moonlit-hi"]}; } 5%, 17% { fill: ${palette.gold}; } 21%, 100% { fill: ${palette["moonlit-hi"]}; } }
 @media (prefers-reduced-motion: reduce) {
-  .qc-rock, .qc-left, .qc-right, .qc-spark, .qc-beat { animation: none; }
+  .qc-left, .qc-right, .qc-spark, .qc-beat { animation: none; }
 }
 `;
 
-const poly = (points: string, fill: string) => <polygon points={points} fill={fill} stroke={fill} stroke-width="1" stroke-linejoin="round" />;
-const edge = (points: string) => <polygon points={points} fill="none" stroke={palette.ink} stroke-width="2.5" stroke-linejoin="round" />;
+const pts = (shape: Shape) => shape.map((p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(" ");
+const fill = (shape: Shape, tone: string) => <polygon points={pts(shape)} fill={tone} stroke={tone} stroke-width="0.6" stroke-linejoin="round" />;
+const skin = (piece: Piece, tone: string, width: number, ...marks: [Shape, string][]) => (
+  <>
+    {fill(piece.fill, tone)}
+    <For each={marks}>{([shape, mark]) => fill(shape, mark)}</For>
+    <For each={piece.lines}>{(line) => <polyline points={pts(line)} fill="none" stroke={palette.ink} stroke-width={width} stroke-linejoin="round" stroke-linecap="round" />}</For>
+  </>
+);
 
-const Hand = (props: { side: 1 | -1; tones: readonly [string, string, string, string] }) => {
-  const [lit, mid, dark, deep] = props.tones;
+const Hand = (props: { side: Side; tones: readonly [string, string, string, string] }) => {
+  const [lit, mid, shade, nail] = props.tones;
   return (
     <g class={props.side === 1 ? "qc-right" : "qc-left"}>
-      <g transform={`translate(${MID_X} ${WRIST_Y}) scale(${props.side * SIZE} ${SIZE})`}>
-        {poly(ARM, mid)}
-        {poly(ARM_DARK, deep)}
-        {edge(ARM)}
-        {poly(FINGERS, mid)}
-        {poly(FINGERS_LIT, lit)}
-        {poly(JOINT, dark)}
-        {edge(FINGERS)}
-        {poly(PALM, mid)}
-        {poly(PALM_LIT, lit)}
-        {poly(PALM_DARK, dark)}
-        {poly(KNUCKLE, dark)}
-        {edge(PALM)}
-        {poly(THUMB, lit)}
-        {poly(THUMB_DARK, dark)}
-        {edge(THUMB)}
+      <g transform={`translate(${MID_X + props.side * GAP} ${WRIST_Y}) scale(${props.side * SIZE} ${SIZE}) rotate(${TILT} ${WRIST[0]} ${WRIST[1]})`}>
+        {skin(ARM, mid, 2)}
+        {skin(PALM, mid, 2, [PALM_LIT, lit], [PALM_SHADE, shade])}
+        <For each={FINGERS}>{(finger, i) => skin(finger, mid, i() === FINGERS.length - 1 ? 2 : 1.5, [FINGER_SHADE[i()], shade], [FINGER_LIT[i()], lit], [NAILS[i()], nail])}</For>
+        {skin(THUMB, mid, 2, [THUMB_LIT, lit], [THUMB_NAIL, nail])}
       </g>
     </g>
   );
@@ -94,7 +68,7 @@ export default function QuadClap(props: { period?: number; class?: string; beats
       class={`qc ${props.class ?? ""}`}
       viewBox={`0 0 262 ${props.beats === false ? FRAME : FRAME + 26}`}
       role="img"
-      aria-label="Quad clap: palm to palm, left fingers to right palm, palm to palm, right fingers to left palm"
+      aria-label="Quad clap: both forearms swing from the elbows, and each swing claps twice, palm to palm, then fingers to palm, left fingers on one side and right fingers on the other"
     >
       <style>{css(props.period ?? 2000)}</style>
       <defs>
@@ -103,17 +77,15 @@ export default function QuadClap(props: { period?: number; class?: string; beats
         </clipPath>
       </defs>
       <g clip-path="url(#qc-frame)">
-        <g class="qc-rock">
-          <Hand side={-1} tones={[ramps.leather[1], ramps.leather[2], ramps.leather[3], ramps.leather[4]]} />
-          <Hand side={1} tones={[ramps.leather[0], ramps.leather[1], ramps.leather[2], ramps.leather[3]]} />
-          <For each={SPARK_AT}>
-            {(y, i) => (
-              <g transform={`translate(${MID_X} ${y})`}>
-                <polygon class="qc-spark" style={{ "--at": HIT[i()] }} points={SPARK} fill={palette.gold} stroke={palette.ink} stroke-width="1.6" stroke-linejoin="round" />
-              </g>
-            )}
-          </For>
-        </g>
+        <Hand side={-1} tones={[ramps.clay[0], ramps.clay[1], ramps.clay[2], ramps.moon[2]]} />
+        <Hand side={1} tones={[ramps.clay[0], ramps.clay[1], ramps.clay[2], ramps.moon[2]]} />
+        <For each={SPARK_AT}>
+          {(at, i) => (
+            <g transform={`translate(${at[0].toFixed(1)} ${at[1].toFixed(1)})`}>
+              <polygon class="qc-spark" style={{ "--at": HIT[i()] }} points={SPARK} fill={palette.gold} stroke={palette.ink} stroke-width="1.6" stroke-linejoin="round" />
+            </g>
+          )}
+        </For>
       </g>
       {props.beats !== false && (
         <For each={LABELS}>
