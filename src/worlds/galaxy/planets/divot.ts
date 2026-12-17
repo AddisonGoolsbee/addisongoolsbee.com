@@ -404,7 +404,7 @@ export const divot: Planet = {
     });
     b.reset(home);
 
-    const putt = createPutt({ world: b.world, ball, solids: [planet.body, plate.body, postBody, landmarkBody, ...walls], gate, gateAt, gateQ, lift: gateLift, period: GATE.period, near: gateDown.clone().addScaledVector(cup1.up, (GATE.wall + sag) / 2), reach: new Vector3(GATE.width / 2, GATE.wall + sag / 2, 0.08), roll });
+    const putt = createPutt({ world: b.world, ball, solids: [planet.body, plate.body, postBody, landmarkBody, ...walls], gate, gateAt, gateQ, lift: gateLift, period: GATE.period, near: gateDown.clone().addScaledVector(cup1.up, (GATE.wall + sag) / 2), reach: new Vector3(GATE.width / 2, GATE.wall + sag / 2, 0.08), size: new Vector3(GATE.width / 2, GATE.wall / 2, 0.08), roll });
     const line = createPuttView();
     b.add(line.group);
     b.dispose(line.dispose);

@@ -28,6 +28,7 @@ export interface Course {
   period: number;
   near: Vector3;
   reach: Vector3;
+  size: Vector3;
   roll(ball: Body, s: Roll, h: number): number;
 }
 
@@ -88,9 +89,10 @@ export function createPutt(c: Course) {
   type Snap = ReturnType<typeof snapshot>;
   const head = { box: sandbox(c, zones), path: fresh(), work: fresh(), snap: snapshot(), next: snapshot(), on: false, ok: false, i: 0, t: 0, now: 0, roll: { clearing: false, lost: 0 } as Roll, from: new Vector3(), aim: new Vector3(), gen: 0 };
   const tailBox = sandbox(c, zones);
-  type Tail = { path: Path; t: number; steps: number[]; lifts: number[] };
+  type Tail = { path: Path; t: number; steps: number[]; lifts: number[]; at: number[] };
   const cycle = Math.round(c.period / h);
   const tails = new Map<number, Tail>();
+  const kinds: Tail[] = [];
   const pool: Tail[] = [];
   const job = { on: false, gen: -1, tail: null as Tail | null, phase: 0, i: 0, when: 0, began: 0, roll: { clearing: false, lost: 0 } as Roll };
   let tailGen = -1;
@@ -106,6 +108,7 @@ export function createPutt(c: Course) {
   };
   let sinks = false;
   let settled = false;
+  let full = false;
   const span = Math.round(PUTT.window / h);
 
   const ground = (p: Vector3, out: Vector3, up: Vector3) => {
@@ -149,6 +152,7 @@ export function createPutt(c: Course) {
     box.ball.angular.copy(c.ball.angular);
     box.ball.velocity.copy(velocity);
     work.count = 0;
+    full = false;
     head.on = true;
     head.ok = false;
     head.i = 0;
@@ -192,16 +196,31 @@ export function createPutt(c: Course) {
     }
   };
 
+  const g0 = new Vector3();
+  const g1 = new Vector3();
+  const pos = new Vector3();
+  const clear = (p: Vector3, from: number, to: number) => {
+    c.gateAt(from, g0);
+    c.gateAt(to, g1).sub(g0).applyQuaternion(unturn);
+    rel.copy(p).sub(g0).applyQuaternion(unturn);
+    const gap = (x: number, d: number, half: number) => Math.max(Math.min(0, d) - half - x, x - Math.max(0, d) - half, 0);
+    return Math.hypot(gap(rel.x, g1.x, c.size.x), gap(rel.y, g1.y, c.size.y), gap(rel.z, g1.z, c.size.z)) > c.ball.radius + PUTT.margin;
+  };
   const fits = (tail: Tail, t: number) => {
     const shift = t - tail.t;
-    for (let k = 0; k < tail.steps.length; k++) if (Math.abs(c.lift(tail.steps[k] + shift) - tail.lifts[k]) > 1e-9) return false;
+    for (let k = 0; k < tail.steps.length; k += 2) {
+      const [to, from] = [tail.steps[k], tail.steps[k + 1]];
+      if (Math.abs(c.lift(to + shift) - tail.lifts[k]) <= 1e-9 && Math.abs(c.lift(from + shift) - tail.lifts[k + 1]) <= 1e-9) continue;
+      pos.fromArray(tail.at, (3 * k) / 2);
+      if (!clear(pos, from, to) || !clear(pos, from + shift, to + shift)) return false;
+    }
     return true;
   };
 
   const phaseOf = (t: number, snap: Snap) => ((Math.round(t / h + snap.i) % cycle) + cycle) % cycle;
 
   const startTail = (t: number, snap: Snap) => {
-    const tail = pool.pop() ?? { path: fresh(), t: 0, steps: [], lifts: [] };
+    const tail = pool.pop() ?? { path: fresh(), t: 0, steps: [], lifts: [], at: [] };
     const at = t + snap.i * h;
     tailBox.reset(c.gateAt(at, gateTo));
     const b = tailBox.ball;
@@ -213,6 +232,7 @@ export function createPutt(c: Course) {
     tail.t = t;
     tail.steps.length = 0;
     tail.lifts.length = 0;
+    tail.at.length = 0;
     Object.assign(job, { on: true, gen: head.gen, tail, phase: phaseOf(t, snap), i: snap.i, when: at, began: head.now });
     job.roll.clearing = snap.clearing;
     job.roll.lost = snap.lost;
@@ -226,6 +246,7 @@ export function createPutt(c: Course) {
       job.on = false;
       pace = Math.round((head.now - job.began) / h);
       tails.set(job.phase, tail);
+      kinds.push(tail);
       recent = tail;
       return true;
     };
@@ -236,6 +257,7 @@ export function createPutt(c: Course) {
       if (inReach(b.position)) {
         tail.steps.push(job.when, job.when - h);
         tail.lifts.push(c.lift(job.when), c.lift(job.when - h));
+        tail.at.push(b.position.x, b.position.y, b.position.z);
       }
       const r = step(tailBox, job.roll, job.when);
       if (r !== ROLL.none) return end(r === ROLL.lost ? ROLL.none : r);
@@ -261,24 +283,36 @@ export function createPutt(c: Course) {
       shown = head.path;
       sinks = head.path.cup >= 0;
       settled = true;
+      full = true;
       return;
     }
     if (tailGen !== head.gen) {
       for (const x of new Set(tails.values())) pool.push(x);
       if (job.on && job.tail) pool.push(job.tail);
       tails.clear();
+      kinds.length = 0;
       job.on = false;
       tailGen = head.gen;
       recent = null;
+      pace = 0;
     }
     const lead = known(t, snap) ? 0 : PUTT.lead + pace;
-    for (let k = lead; k < cycle && room(deadline); k++) {
+    let k = lead;
+    for (; k < cycle && room(deadline); k++) {
       const tk = t + k * h;
       if (known(tk, snap)) continue;
-      if (!job.on) startTail(tk, snap);
+      if (!job.on) {
+        const hit = kinds.find((x) => fits(x, tk));
+        if (hit) {
+          tails.set(phaseOf(tk, snap), hit);
+          continue;
+        }
+        startTail(tk, snap);
+      }
       if (!runTail(deadline)) break;
       k--;
     }
+    full = lead === 0 && k >= cycle;
     const now = known(t, snap);
     shown = (now ?? recent)?.path ?? head.path;
     sinks = !!now && now.path.cup >= 0;
@@ -308,8 +342,9 @@ export function createPutt(c: Course) {
       head.now = t;
       const fresh = !(head.on || head.ok) || !same(velocity);
       if (fresh) start(velocity, t);
-      const deadline = clock.now() + (fresh ? PUTT.fresh : settled ? PUTT.idle : PUTT.ms);
-      cap = fresh ? PUTT.steps.fresh : settled ? PUTT.steps.idle : PUTT.steps.solve;
+      const idle = settled && full;
+      const deadline = clock.now() + (fresh ? PUTT.fresh : idle ? PUTT.idle : PUTT.ms);
+      cap = fresh ? PUTT.steps.fresh : idle ? PUTT.steps.idle : PUTT.steps.solve;
       if (head.on) advance(deadline);
       if (head.on) {
         shown = head.work;
@@ -326,6 +361,7 @@ export function createPutt(c: Course) {
       shown = null;
       sinks = false;
       settled = false;
+      full = false;
     },
   };
 }
