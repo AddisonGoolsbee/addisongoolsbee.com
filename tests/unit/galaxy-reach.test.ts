@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { Group, Mesh, MeshBasicMaterial, Vector3 } from "three";
+import { Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Quaternion, Vector3 } from "three";
 import { color } from "../../src/engine/style";
-import { CharacterController, Moves, World, type MoveInput } from "../../src/engine/physics3d";
+import { CharacterController, Moves, World, frameQuaternion, type Body, type MoveInput } from "../../src/engine/physics3d";
 import { Look } from "../../src/engine/look";
 import type { Interact } from "../../src/engine/interact";
 import { createKit } from "../../src/worlds/galaxy/kit/art";
 import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import type { Spot } from "../../src/worlds/galaxy/kit/types";
 import { PLAYER } from "../../src/worlds/galaxy/game";
+import { RIG, createRig } from "../../src/worlds/galaxy/rig";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { HONEY, ruskRoute } from "../../src/worlds/galaxy/planets/rusk";
 import { COURSE, ZONES, deck } from "../../src/worlds/galaxy/planets/gust";
@@ -414,6 +415,39 @@ describe("the cube", () => {
     expect(s.runtime.dying).toBe(false);
     expect(s.character.ground?.body.name).not.toBe("cube-die");
     expect(s.character.up.dot(TOP)).toBeGreaterThan(0.9);
+  });
+
+  it("swings the camera up over the teal pillar instead of into the gnome when you back up to it, and leaves it alone on open floor", () => {
+    const hidden: string[] = [];
+    const swung: string[] = [];
+    const X = new Vector3(1, 0, 0);
+    const Yaxis = new Vector3(0, 1, 0);
+    for (const d of [0.35, 0.6, 1, 3])
+      for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+        const s = setup();
+        stand(s, onCube(TOP, PILLAR_AT[0] + a * (PILLAR.side / 2 + d), PILLAR_AT[1] + c * (PILLAR.side / 2 + d)));
+        run(s, 0.3);
+        const look = new Look();
+        look.pitchRange = [-1.2, 1.0];
+        const camera = new PerspectiveCamera(62, 1.6, 0.05, 500);
+        const rig = createRig(camera, s.character, s.world, look);
+        const mine = (b: Body) => b !== s.character.body && b !== s.character.legs;
+        for (let yaw = 0; yaw < 360; yaw += 15)
+          for (const pitch of [-1.2, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 1.0]) {
+            look.set((yaw * Math.PI) / 180, pitch);
+            rig.update(1 / 60, { alpha: 1, fov: 62, flying: false, sprinting: false, reduced: false, snap: true });
+            for (let i = 0; i < 30; i++) rig.update(1 / 60, { alpha: 1, fov: 62, flying: false, sprinting: false, reduced: false });
+            const eye = s.character.eye(1, new Vector3());
+            const at = `d ${d} side ${a},${c} yaw ${yaw} pitch ${pitch}`;
+            const ndc = eye.clone().project(camera);
+            const inside = s.world.clearance(camera.position, RIG.ball - 0.05, mine, new Vector3()).distanceTo(camera.position) > 1e-4;
+            if (camera.position.distanceTo(eye) <= RIG.hide || Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1 || inside) hidden.push(`${at}: ${camera.position.distanceTo(eye).toFixed(2)} m from the eye`);
+            const plain = frameQuaternion(s.character.up, s.character.forward).multiply(new Quaternion().setFromAxisAngle(Yaxis, look.yaw)).multiply(new Quaternion().setFromAxisAngle(X, pitch));
+            if (d === 3 && camera.quaternion.angleTo(plain) > 0.01) swung.push(at);
+          }
+      }
+    expect(hidden).toEqual([]);
+    expect(swung).toEqual([]);
   });
 
   it("threads the thorn lane to its switch, which sinks the thorns, and pricks you if you cut across", () => {
