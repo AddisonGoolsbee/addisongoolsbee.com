@@ -8,6 +8,8 @@ const scale = (a: number[], k: number) => a.map((c) => c * k) as V;
 const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]] as V;
 const flat = (a: number[], up: number[]) => sub(a, scale(up, dot(a, up)));
 const len = (a: number[]) => Math.hypot(...a);
+const CARRY = 0.3;
+const REACH = 0.85;
 
 interface Far {
   id: string;
@@ -258,6 +260,44 @@ export function galaxy(page: Page, play: Player) {
       }
       return s;
     },
+    async climb(target: V, hold: number) {
+      const { s: s0 } = await g.face(target);
+      let s = s0;
+      const t0 = s.t;
+      await page.keyboard.down("Space");
+      let space = true;
+      let forward = false;
+      let done = false;
+      let left = false;
+      let last = s.t;
+      let release = "";
+      while (s.t - t0 < 2.5 && s.deaths === s0.deaths && !(left && s.grounded)) {
+        if (space && s.t - t0 >= hold) {
+          space = false;
+          await page.keyboard.up("Space");
+        }
+        if (!s.grounded) left = true;
+        const d = len(flat(sub(target, s.pos), s.up));
+        const lag = s.speed.ground * Math.max(s.t - last, 1 / 60);
+        if (!forward && !done && dot(sub(s.pos, target), s.up) > 0) {
+          forward = true;
+          await page.keyboard.down("KeyW");
+        }
+        if (forward && d <= Math.min(REACH, CARRY + lag)) {
+          forward = false;
+          done = true;
+          release = `released at ${d.toFixed(2)} lag ${lag.toFixed(2)}`;
+          await page.keyboard.up("KeyW");
+        }
+        last = s.t;
+        await page.waitForFunction((t) => Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset.t) > t, s.t, { timeout: 30_000, polling: "raf" });
+        s = await seen();
+      }
+      await page.keyboard.up("KeyW");
+      await page.keyboard.up("Space");
+      console.log("climbed", len(sub(target, s.pos)).toFixed(2), "from target, flat", len(flat(sub(target, s.pos), s.up)).toFixed(2), "above", dot(sub(s.pos, target), s.up).toFixed(2), "deaths", s.deaths, release);
+      return s;
+    },
     async course(list: V[], o: { hold?: number; near?: number } = {}) {
       for (let n = 0; n < list.length * 2; n++) {
         const s = await seen();
@@ -266,9 +306,8 @@ export function galaxy(page: Page, play: Player) {
           if (len(sub(p, s.pos)) < (o.near ?? 1.3)) at = i;
         });
         if (at === list.length - 1) return true;
-        const next = list[at + 1];
         const before = s.deaths;
-        const after = await g.jumpTo(next, { hold: o.hold });
+        const after = await g.climb(list[at + 1], (o.hold ?? 350) / 1000);
         if (after.deaths > before) return false;
       }
       return false;
