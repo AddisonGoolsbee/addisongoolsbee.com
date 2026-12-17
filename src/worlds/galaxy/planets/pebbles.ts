@@ -9,7 +9,7 @@ export const RADII = [2.4, 2.0, 1.8, 1.9, 2.3];
 const GAPS = [2.6, 3.2, 3.4, 7.6];
 const TURN = [0.1, 0.4, 0.8, 1.2];
 const RISE = [0.15, -0.1, 0.3, 0.4];
-const RANGES = [3.6, 3.6, 6, 3.6, 3.6];
+const RANGES = [3.6, 3.6, 8, 3.6, 3.6];
 const THORNS: [number, number, number][] = [
   [0.2, 0.1, -0.95],
   [-0.45, -0.35, -0.82],
