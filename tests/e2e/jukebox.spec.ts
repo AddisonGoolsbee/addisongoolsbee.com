@@ -55,13 +55,13 @@ test("the speaker gives way to a jukebox on the hundred rung", async ({ page }) 
   await expect(jukebox(page)).toBeVisible();
 });
 
-test("a brand new visitor's jukebox holds the six starters and links the recording credits", async ({ page }) => {
+test("a brand new visitor's jukebox holds the seven starters and links the recording credits", async ({ page }) => {
   await openHome(page);
-  expect(await songs(page)).toEqual(["comet-hop", "five-moons", "saucer-lounge", "soft-landing", "clair-de-lune", "moonlight-sonata"]);
+  expect(await songs(page)).toEqual(["comet-hop", "five-moons", "saucer-lounge", "soft-landing", "the-plant", "clair-de-lune", "moonlight-sonata"]);
   await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: [], found: ["high-five-25", "high-five-100"], held: null })));
   await page.reload();
   await jukebox(page).click();
-  await expect(panel(page).getByTestId("jukebox-songs").locator("[data-song]")).toHaveCount(6);
+  await expect(panel(page).getByTestId("jukebox-songs").locator("[data-song]")).toHaveCount(7);
   await expect(panel(page).getByRole("link", { name: "Recording credits" })).toBeVisible();
 });
 
