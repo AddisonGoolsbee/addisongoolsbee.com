@@ -98,10 +98,14 @@ class Pilot {
       await this.game(0.08);
     }
   }
-  async goTo(p: P, within = 0.8, ms = 15_000, run = false) {
+  async goTo(p: P, within = 0.8, ms = 15_000, run = false, done?: (d: Record<string, string>) => boolean) {
     const end = Number((await this.data()).t) + ms / 1000;
     for (;;) {
       const [w, d] = await Promise.all([this.where(p), this.data()]);
+      if (done?.(d)) {
+        await this.still();
+        return true;
+      }
       if (Number(d.t) > end) break;
       const flat = Math.hypot(w.ahead, w.right);
       if (flat < within && Math.abs(w.above) < 1.2) {
@@ -339,14 +343,12 @@ test("Tick by hand", async ({ page }) => {
     await p.report(`stair ${i + 1}`);
   }
   await p.snap("gallery");
-  await p.goTo(T.plate, 0.4, 4000);
+  await p.nudge(T.plate, (d) => d.tickWall === "true", 4);
   await p.report("on wall plate");
-  await p.goTo(T.top, 0.8, 12_000, true);
+  const lit = (d: Record<string, string>) => d.litIds.split(" ").includes("tick");
+  await p.goTo(T.top, 0.8, 12_000, true, lit);
   const crown = await page.evaluate(() => (window as unknown as Hooked).__galaxy.beacon("tick"));
-  await p.goTo(crown, 0.4, 4000);
-  await p.key("KeyW", true);
-  await p.until((d) => d.litIds.split(" ").includes("tick"), 3000);
-  await p.still();
+  await p.nudge(crown, lit, 8);
   const d = await p.report("end");
   await p.snap("crown");
   expect.soft(d.litIds.split(" ")).toContain("tick");
@@ -364,15 +366,17 @@ test("Locket by hand", async ({ page }) => {
   await p.calibrate(K.hole);
   await p.report("arrived");
   await p.snap("outside");
-  await p.goTo(K.hole, 0.6, 20_000);
+  await p.goTo(K.hole, 0.6, 20_000, false, (d) => d.grounded !== "true" && Math.hypot(...d.pos.split(" ").map((v, i) => Number(v) - K.hole[i])) < 1.5);
   await p.key("KeyW", true);
   await p.until((d) => d.grounded !== "true", 4000);
   await p.still();
   await p.until((d) => d.grounded === "true" && Math.hypot(...d.pos.split(" ").map((v, i) => Number(v) - K.core[i])) < 2, 6000);
   await p.report("dropped in");
   await p.snap("on-core");
+  const onMark = (d: Record<string, string>) => Math.hypot(...d.pos.split(" ").map((v, i) => Number(v) - K.compass[i])) < 0.25;
   for (let i = 0; i < 4; i++) {
-    await p.goTo(K.compass, 0.3, 15_000);
+    await p.goTo(K.compass, 0.6, 15_000, false, onMark);
+    await p.nudge(K.compass, onMark, 6);
     await p.game(0.3);
     const w = await p.where(K.compass);
     if (Math.hypot(w.ahead, w.right) < 0.35) break;
