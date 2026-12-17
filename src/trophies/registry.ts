@@ -1,8 +1,9 @@
-import type { Group } from "three";
+import type { BufferGeometry, Group } from "three";
 
 export interface TrophyModel {
   root: Group;
   tick(t: number): void;
+  spark?: () => BufferGeometry;
 }
 
 export interface Trophy {

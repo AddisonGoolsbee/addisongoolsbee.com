@@ -68,8 +68,7 @@ const doorCut = (angle: number): Cut => ({ angle, door: true, inner: Math.asin(D
 export const GAP = { angle: 0, half: 0.62 };
 
 function cutsFor(mode: RoomMode): Cut[] {
-  if (mode === "home") return [doorCut(0)];
-  if (mode === "empty") return [doorCut(0), doorCut(Math.PI)];
+  if (mode !== "half") return [doorCut(0)];
   return [{ angle: GAP.angle, door: false, inner: GAP.half, outer: GAP.half }];
 }
 

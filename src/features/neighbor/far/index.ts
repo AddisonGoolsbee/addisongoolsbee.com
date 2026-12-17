@@ -2,15 +2,13 @@ import { Raycaster, Scene, Vector2, Vector3, type Object3D } from "three";
 import { createEffect, createRoot, on } from "solid-js";
 import { createWorldAudio } from "../../../engine/audio";
 import type { Source } from "../../../engine/interact";
-import { absolute, frameOf, type EdgeId, type Pose } from "../../../engine/portals";
 import { CharacterController, Grabber, World, zone, type Body } from "../../../engine/physics3d";
 import { createJug } from "../../../engine/props/jug";
-import type { Cold, Entry, Place, PlaceContext } from "../../../engine/realm";
+import type { Cold, Place, PlaceContext } from "../../../engine/realm";
 import { disposeTree, hash } from "../../../engine/style";
 import { highFivePress } from "../../../secrets/spots/highfives";
 import { createChat, type Chat } from "../chat";
 import type { Line } from "../dialogue";
-import { CROSS_PAST, intoCrate } from "../door";
 import { createCalm } from "../house/calm";
 import { chimeAt, createChimes, NOTES } from "../house/chimes";
 import { POND } from "../house/layout";
@@ -29,7 +27,6 @@ import type { Act, ActBuild, FarHouse } from "./stage";
 export type { Act, ActBuild, FarHouse } from "./stage";
 
 const ACTS = import.meta.glob<{ act: ActBuild }>("./acts/*.ts", { eager: true });
-const EDGE = "neighbor-move";
 const GREET_AT = 4.5;
 
 export interface FarState {
@@ -201,7 +198,6 @@ export function* buildFar(ctx: PlaceContext, _cold: Cold | null): Generator<unkn
   const dir = new Vector3();
   const eye = new Vector3();
   const anchor = new Vector3();
-  const pose = (): Pose => ({ position: character.feet.toArray(), look: camera.getWorldDirection(dir).toArray(), velocity: character.body.velocity.toArray() });
 
   const animate = (dt: number) => {
     calm.step(dt, time);
@@ -258,18 +254,11 @@ export function* buildFar(ctx: PlaceContext, _cold: Cold | null): Generator<unkn
     crate: () => [0, 1, CRATE.door],
   };
 
-  const enter = (entry: Entry) => {
+  const enter = () => {
     look.pitchRange = [-1.45, 1.45];
-    if (entry.kind === "cross") {
-      const p = absolute(frameOf(entry.h.edge as EdgeId, ctx.id), entry.h);
-      character.teleport(new Vector3(...p.position));
-      character.body.velocity.set(...p.velocity);
-      look.set(Math.atan2(-p.look[0], -p.look[2]), Math.asin(Math.max(-1, Math.min(1, p.look[1]))));
-    } else {
-      character.teleport(FAR_SPAWN.clone());
-      character.body.velocity.set(0, 0, 0);
-      look.set(0, 0.05);
-    }
+    character.teleport(FAR_SPAWN.clone());
+    character.body.velocity.set(0, 0, 0);
+    look.set(0, 0.05);
     audio.listen(() => ({ pos: camera.position, right: dir.set(1, 0, 0).applyQuaternion(camera.quaternion) }));
     sound.set(true);
     for (const a of acts) a.enter?.();
@@ -299,12 +288,6 @@ export function* buildFar(ctx: PlaceContext, _cold: Cold | null): Generator<unkn
       grabber.aim(c.eye(1, eye), aimDir());
       world.step(dt);
       world.sync();
-      const feet = c.feet;
-      if (intoCrate(feet, c.body.velocity)) {
-        if (ctx.cross(EDGE, pose())) return;
-        c.teleport(feet.setZ(CRATE.door + CROSS_PAST));
-        c.body.velocity.set(0, 0, 0);
-      }
       c.place(camera, look.pitch, world.alpha, dt, { reduced });
       animate(dt);
       talk(dt);
