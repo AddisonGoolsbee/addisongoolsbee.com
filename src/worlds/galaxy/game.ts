@@ -18,7 +18,7 @@ import { MOON, WICK } from "./layout";
 import { PLANETS } from "./planets";
 import { hiddenPlanets } from "./hidden";
 import { along, pitchAt, turnAt, type Leg } from "./ride";
-import { createRig } from "./rig";
+import { RIG, createRig } from "./rig";
 import { load, loadHere, store, storeHere } from "./save";
 import { growSights } from "./sights";
 import { createSound } from "./sound";
@@ -452,7 +452,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     throwAim.plan(throwing(), camera.position, aimWith(), aim.position, head, character.up);
     arcView.show(throwAim);
     avatar.update(dt, world.alpha, throwing() ? aimWith() : null);
-    avatar.root.visible = camera.position.distanceTo(eyeAt) > (blend >= 0 || homing !== null || shrink !== null ? 2 : 1.1);
+    avatar.root.visible = camera.position.distanceTo(eyeAt) > (blend >= 0 || homing !== null || shrink !== null ? 2 : RIG.hide);
     avatar.fade(dt, camera.position, [centre.copy(camera.position).addScaledVector(aimWith(), aim.far), interact.point], runtime.ghost);
     runtime.frame(dt, camera.position);
     sights.update(runtime.t, reduced);
