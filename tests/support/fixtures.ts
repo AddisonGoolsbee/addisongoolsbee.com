@@ -225,6 +225,20 @@ export type Access = "all" | "none";
 // software WebGL and real time waits were most of their cost. A test that reads pixels tags itself
 // @draw; one that needs real time (audio clocks, frame rates) tags itself @realtime. Both work as
 // test.use({ draw: true }) or test.use({ warp: 1 }) for a whole spec or describe.
+// Headless Chrome on macOS refuses pointer lock, so GPU runs (on Local 2) stand one in.
+const fakePointerLock = () => {
+  let held: Element | null = null;
+  const set = (el: Element | null) => {
+    if (held === el) return;
+    held = el;
+    document.dispatchEvent(new Event("pointerlockchange"));
+  };
+  Object.defineProperty(Document.prototype, "pointerLockElement", { get: () => held, configurable: true });
+  Element.prototype.requestPointerLock = function (this: Element) { set(this); return Promise.resolve(); } as typeof Element.prototype.requestPointerLock;
+  Document.prototype.exitPointerLock = () => set(null);
+  addEventListener("keydown", (e) => e.key === "Escape" && set(null), true);
+};
+
 type Options = { allowExternalRequests: boolean; access: Access; lite: boolean; draw: boolean; warp: number };
 type Fixtures = { expectedErrors: RegExp[]; siteGuard: void };
 // e2e pages composite in software ("flat"), which cuts Chrome CPU by a fifth in worlds and more on
@@ -236,7 +250,7 @@ export const test = base.extend<Options & Fixtures, WorkerOptions>({
   scene: ["flat", { option: true, scope: "worker" }],
   launchOptions: [
     async ({ launchOptions, scene }, use, workerInfo) => {
-      const flat = scene === "flat" && workerInfo.project.name === "e2e";
+      const flat = scene === "flat" && workerInfo.project.name === "e2e" && !process.env.GPU;
       await use(flat ? { ...launchOptions, args: [...(launchOptions.args ?? []), "--disable-gpu-compositing"] } : launchOptions);
     },
     { scope: "worker" },
@@ -273,6 +287,7 @@ export const test = base.extend<Options & Fixtures, WorkerOptions>({
       }
       if (lite && e2e) await context.addInitScript(installLite);
       if (e2e && !draw && !testInfo.tags.includes("@draw")) await context.addInitScript(installNoDraw);
+      if (e2e && process.env.GPU) await context.addInitScript(fakePointerLock);
       await context.route("**/*", (route: Route) => {
         const url = new URL(route.request().url());
         if (url.origin === origin && url.pathname.startsWith(`${DEV_COUNTER_PATH}/`)) {

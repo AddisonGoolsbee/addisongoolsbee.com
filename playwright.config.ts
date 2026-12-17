@@ -8,6 +8,8 @@ if (!process.env.TEST_WORKER_INDEX && full()) process.env.FULL = "1";
 const PORT = Number(process.env.PLAYWRIGHT_PORT ?? 4391);
 const ISOLATION_PORT = PORT + 1;
 const chromePath = process.env.PLAYWRIGHT_CHROME_PATH;
+// GPU=1 (notes tools/gpu-run, on Local 2) draws WebGL on the Mac GPU instead of SwiftShader
+const gl = process.env.GPU ? ["--use-angle=metal", "--enable-gpu"] : ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"];
 
 const desktop = { viewport: { width: 1440, height: 900 } };
 
@@ -24,7 +26,7 @@ export default defineConfig({
     browserName: "chromium",
     launchOptions: {
       ...(chromePath ? { executablePath: chromePath } : {}),
-      args: ["--no-sandbox", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+      args: ["--no-sandbox", ...gl],
     },
     trace: "retain-on-failure",
   },
