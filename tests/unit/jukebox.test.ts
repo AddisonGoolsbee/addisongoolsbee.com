@@ -175,4 +175,22 @@ describe("jukebox player", () => {
     stopSong();
     expect(nowPlaying()).toBe(null);
   });
+
+  it("plays a song through its trim and an untrimmed song at full gain", async () => {
+    const gains: Record<string, number> = {};
+    for (const id of ["henge", "comet-hop"]) {
+      const load = vi.spyOn(jukebox.song(id), "load").mockResolvedValue(async (out) => {
+        gains[id] = out.gain.value;
+        return { left: () => 1, stop: () => {} };
+      });
+      await playSong(id);
+      load.mockRestore();
+    }
+    stopSong();
+    const db = jukebox.song("henge").db!;
+    expect(db).toBeLessThan(0);
+    expect(gains.henge).toBeCloseTo(10 ** (db / 20), 6);
+    expect(jukebox.song("comet-hop").db).toBeUndefined();
+    expect(gains["comet-hop"]).toBe(1);
+  });
 });

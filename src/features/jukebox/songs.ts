@@ -9,6 +9,7 @@ export interface Song {
   title: string;
   start?: true;
   find?: string;
+  db?: number;
   load: () => Promise<Track>;
 }
 
@@ -23,23 +24,23 @@ export const SONGS: readonly Song[] = [
   { id: "the-plant", title: "Plant Song", start: true, load: () => import("../plant/song").then((m) => m.plantTrack) },
   ...RECORDINGS.map((r): Song => ({ id: r.id, title: r.title, start: r.start, find: r.find, load: async () => recording(r) })),
   { id: "low-orbit", title: "Low Orbit", find: "moon-orbit-tag", load: () => starters().then((m) => m.lowOrbit) },
-  { id: "night-shift", title: "Night Shift", find: "home-backstage", load: () => tracks().then((m) => m.nightShift) },
+  { id: "night-shift", title: "Night Shift", find: "home-backstage", db: 0.7, load: () => tracks().then((m) => m.nightShift) },
   { id: "out-of-phase", title: "Out of Phase", find: "projects-outside", load: () => import("./originals/out-of-phase").then((m) => m.outOfPhase) },
   { id: "two-satellites", title: "Two Satellites", find: "satellite", load: () => import("./originals/two-satellites").then((m) => m.twoSatellites) },
   { id: "tin-parade", title: "Tin Parade", find: "party:encore", load: () => import("./originals/tin-parade").then((m) => m.tinParade) },
   { id: "sprout", title: "Sprout", find: "green-thumb", load: () => import("./originals/sprout").then((m) => m.sprout) },
   { id: "hothouse", title: "Hothouse", find: "green-thumb", load: () => import("./originals/hothouse").then((m) => m.hothouse) },
-  { id: "gnome", title: "Gnome Tune", load: () => import("../../secrets/tune").then((m) => m.gnomeTrack) },
-  { id: "party", title: "Party Mode", load: () => tracks().then((m) => m.party) },
-  { id: "moon-tune", title: "Moon Tune", find: "jukebox", load: () => tracks().then((m) => m.moonTune) },
-  { id: "look-closer", title: "Look Closer", find: "jukebox", load: () => tracks().then((m) => m.lookCloser) },
-  { id: "henge", title: "Henge Chime", load: () => tracks().then((m) => m.henge) },
-  { id: "tape", title: "Tape Deck", load: () => tracks().then((m) => m.tape) },
-  { id: "cherry-byte", title: "Cherry Byte", load: () => tracks().then((m) => m.backbeat("cherry-byte")) },
-  { id: "glass-rain", title: "Glass Rain", load: () => tracks().then((m) => m.backbeat("glass-rain")) },
-  { id: "neon-drive", title: "Neon Drive", load: () => tracks().then((m) => m.backbeat("neon-drive")) },
-  { id: "midnight-protocol", title: "Midnight Protocol", load: () => tracks().then((m) => m.backbeat("midnight-protocol")) },
-  { id: "juggle-jig", title: "Juggle Jig", find: "juggle-25", load: () => import("../juggle/song").then((m) => m.juggleJig) },
+  { id: "gnome", title: "Gnome Tune", db: -3.1, load: () => import("../../secrets/tune").then((m) => m.gnomeTrack) },
+  { id: "party", title: "Party Mode", db: -1, load: () => tracks().then((m) => m.party) },
+  { id: "moon-tune", title: "Moon Tune", find: "jukebox", db: -2.0, load: () => tracks().then((m) => m.moonTune) },
+  { id: "look-closer", title: "Look Closer", find: "jukebox", db: -4.2, load: () => tracks().then((m) => m.lookCloser) },
+  { id: "henge", title: "Henge Chime", db: -8.2, load: () => tracks().then((m) => m.henge) },
+  { id: "tape", title: "Tape Deck", db: -0.8, load: () => tracks().then((m) => m.tape) },
+  { id: "cherry-byte", title: "Cherry Byte", db: -1.7, load: () => tracks().then((m) => m.backbeat("cherry-byte")) },
+  { id: "glass-rain", title: "Glass Rain", db: -1.5, load: () => tracks().then((m) => m.backbeat("glass-rain")) },
+  { id: "neon-drive", title: "Neon Drive", db: -3.4, load: () => tracks().then((m) => m.backbeat("neon-drive")) },
+  { id: "midnight-protocol", title: "Midnight Protocol", db: -4.8, load: () => tracks().then((m) => m.backbeat("midnight-protocol")) },
+  { id: "juggle-jig", title: "Juggle Jig", find: "juggle-25", db: 7.9, load: () => import("../juggle/song").then((m) => m.juggleJig) },
   { id: "quiet-piece", title: "Quiet Piece for Claps", find: "neighbor-thank-you-note", load: () => import("../neighbor/concert/score").then((m) => m.quietPiece) },
 ];
 
