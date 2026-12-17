@@ -158,8 +158,8 @@ test("one million six hundred thirty eight thousand four hundred claps mail a po
   expect(await page.evaluate(() => (window as any).__pocket.found("neighbor-postcard"))).toBe(true);
 });
 
-test("after the postcard the moon house is empty and its back door opens onto his new planet", async ({ page }) => {
-  test.setTimeout(120_000);
+test("after the postcard the moon house is empty and walled in at the back, with no way on to his planet", async ({ page }) => {
+  test.setTimeout(90_000);
   await page.goto("/");
   await page.evaluate(() => {
     const ids = ["neighbor-noise-complaint", "neighbor-cease-and-desist", "quiet-power-mittens", "neighbor-postcard"];
@@ -170,8 +170,6 @@ test("after the postcard the moon house is empty and its back door opens onto hi
   await page.waitForFunction(() => !!(window as any).__house, null, { timeout: 30_000 });
   await expect(root).toHaveAttribute("data-house", "empty");
   await expect(root).toHaveAttribute("data-photos", "0");
-  await page.evaluate(() => ((window as any).__sameDocument = true));
-  await page.waitForFunction(() => (window as any).__realm.stats().ready.includes("hush"), null, { timeout: 40_000 });
   await page.mouse.click(...centre(page));
   await page.evaluate(() => {
     (window as any).__house.stand(0, 0, -5.6);
@@ -179,25 +177,9 @@ test("after the postcard the moon house is empty and its back door opens onto hi
   });
   await shot(page, "empty-house");
   await page.keyboard.down("KeyW");
-  await expect(page).toHaveURL(/\/hush$/, { timeout: 15_000 });
+  await page.waitForTimeout(2500);
   await page.keyboard.up("KeyW");
-  expect(await page.evaluate(() => (window as any).__sameDocument)).toBe(true);
-  const far = page.getByTestId("hush");
-  await page.waitForFunction(() => !!(window as any).__far, null, { timeout: 10_000 });
-  await expect(far).toHaveAttribute("data-far", "1");
-  expect((await page.evaluate(() => (window as any).__far.feet()))[2]).toBeLessThan(14);
-  await page.evaluate(() => {
-    (window as any).__far.stand(0.5, 0, 2.2);
-    const [x, y, z] = (window as any).__far.neighbor();
-    (window as any).__far.face(x, y, z);
-  });
-  await expect(far).toHaveAttribute("data-greeted", "1", { timeout: 5_000 });
-  let heard = "";
-  for (let i = 0; i < 40 && !heard.includes("LIGHT YEARS"); i++) {
-    await page.evaluate(() => (window as any).__far.skip());
-    heard = (await page.evaluate(() => (window as any).__far.state())).text;
-  }
-  expect(heard).toBe("Light years. LIGHT YEARS.");
-  await expect(page.getByTestId("far-talk")).toHaveCSS("opacity", "1");
-  await shot(page, "hush");
+  await expect(page).toHaveURL(/\/neighbor$/);
+  expect((await page.evaluate(() => (window as any).__house.feet()))[2]).toBeGreaterThan(-6.9);
+  expect(await page.evaluate(() => (window as any).__realm.stats().ready)).not.toContain("hush");
 });

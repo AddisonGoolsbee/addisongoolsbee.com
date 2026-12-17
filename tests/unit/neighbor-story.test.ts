@@ -6,7 +6,7 @@ import { LETTER_TEXT, plainText } from "../../src/features/neighbor/letters";
 import { createStory, nextMail, parseStory, STORY_KEY, talkFor, type Facts } from "../../src/features/neighbor/story";
 import { POSTCARD_TEXT } from "../../src/features/neighbor/postcard";
 import { GREETING, TIRED } from "../../src/features/neighbor/far/lines";
-import { across, frameOf } from "../../src/engine/portals";
+import { frameOf } from "../../src/engine/portals";
 import { doorFrame } from "../../src/worlds/moon/neighborBase";
 
 const facts = (o: Partial<Facts> = {}): Facts => ({ letters: [], heard: [], knocks: 0, open: false, welcomed: false, moved: false, ...o });
@@ -144,14 +144,6 @@ describe("neighbor moves out", () => {
     expect(all.some((l) => /high.?five/i.test(l.text))).toBe(false);
   });
 
-  it("the back door of the old house comes out of the crate door on Hush, walking the same way", () => {
-    const out = across("neighbor-move", "neighbor", { position: [0.2, 0, -7.06], look: [0, 0, -1], velocity: [0, 0, -2] });
-    expect(out.position[0]).toBeCloseTo(0.2, 6);
-    expect(out.position[2]).toBeCloseTo(13.94, 6);
-    expect(out.velocity[2]).toBeCloseTo(-2, 6);
-    const back = across("neighbor-move", "hush", out);
-    back.position.forEach((v, i) => expect(v).toBeCloseTo([0.2, 0, -7.06][i], 6));
-  });
 });
 
 describe("neighbor chat", () => {

@@ -11,7 +11,7 @@ import { createBubble } from "../bubble";
 import { createChat, type Chat } from "../chat";
 import { readMonth } from "../days";
 import { AFTER, WELCOME, type Mood } from "../dialogue";
-import { CROSS_PAST, HOUSE_DOOR, outBack, outOfHouse } from "../door";
+import { CROSS_PAST, HOUSE_DOOR, outOfHouse } from "../door";
 import { moved, story, waiting, welcome } from "../live";
 import { createVisit, NEAR, outsideViewer, type Viewer, type VisitState } from "../visit";
 import { blip } from "../voice";
@@ -355,11 +355,6 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
       if (outOfHouse(feet, c.body.velocity)) {
         if (ctx.cross("neighbor-door", pose())) return;
         c.teleport(feet.setZ(HOUSE_DOOR.plane + CROSS_PAST));
-        c.body.velocity.set(0, 0, 0);
-      }
-      if (empty && outBack(feet, c.body.velocity)) {
-        if (ctx.cross("neighbor-move", pose())) return;
-        c.teleport(feet.setZ(-HOUSE_DOOR.plane - CROSS_PAST));
         c.body.velocity.set(0, 0, 0);
       }
       c.place(camera, look.pitch, world.alpha, dt, { reduced });

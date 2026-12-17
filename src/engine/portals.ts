@@ -355,15 +355,6 @@ const edges = {
       neighbor: { origin: [0, 1.025, 7], up: [0, 0, 1], forward: Y },
     },
   },
-  "neighbor-move": {
-    from: "neighbor",
-    to: "hush",
-    both: true,
-    frames: {
-      neighbor: { origin: [0, 1.025, -7], up: [0, 0, -1], forward: Y },
-      hush: { origin: [0, 1.025, 14], up: [0, 0, -1], forward: Y },
-    },
-  },
 } satisfies Record<string, Edge>;
 
 export type EdgeId = keyof typeof edges;
