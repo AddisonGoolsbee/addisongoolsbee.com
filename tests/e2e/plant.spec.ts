@@ -172,6 +172,21 @@ test("worn mittens turn to the pointing mitten over a leaf and back off it", asy
   await expect.poll(() => page.evaluate(() => document.querySelector('[data-mitten-cursor="pointer"]') === null)).toBe(true);
 });
 
+test("a clap in worn mittens bounces the plant and counts ten like any clap, and only its sound goes soft", async ({ page }) => {
+  await from(page, 30);
+  await page.addInitScript(() => {
+    if (localStorage.getItem("pocket") === null) localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["quiet-power-mittens"], found: ["quiet-power-mittens", "high-five-25"], held: null }));
+  });
+  await openHome(page);
+  await point(page, "pot");
+  const bounces = () => page.evaluate(() => (window as any).__plant.bounces() as number);
+  const before = await bounces();
+  await highFive(page).click();
+  await expect.poll(bounces).toBe(before + 1);
+  expect(await claps(page)).toBe("40");
+  await expect.poll(() => fired(page).then((f) => f.filter((id) => id.startsWith("clap.")))).toEqual(["clap.confetti.soft"]);
+});
+
 test("the dew leaf drops a splash, and the paper leaf folds into a plane and flies off", async ({ page }) => {
   await from(page, 10_000);
   await openHome(page);
