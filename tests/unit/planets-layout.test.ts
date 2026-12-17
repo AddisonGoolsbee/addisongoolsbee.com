@@ -13,7 +13,7 @@ export const SIZES = [
 const room = (w: number, h: number, claps: number) => {
   const card = cardBox(w, h, portraitBox(w, h));
   const ground = POT.depth + 6;
-  const spot = plantSpot(w, h, ground, leavesAt(claps), heightAt(claps), card);
+  const spot = plantSpot(w, h, ground, card.right, leavesAt(claps), false);
   return { plant: plantBoxes(w, h, leavesAt(claps), heightAt(claps), spot), card };
 };
 

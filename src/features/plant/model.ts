@@ -40,7 +40,23 @@ export const stemAt = (y: number): [number, number, number] => [0, y, 0];
 export const ROOM = 22;
 export const LEAF_REACH = 1.3;
 
-export function turnIn(yaw: number, along: number, side: number, room = ROOM) {
+let LEFT = Infinity;
+let RIGHT = ROOM;
+export const leftRoom = () => LEFT;
+export const rightRoom = () => RIGHT;
+export function setRooms(left: number, right = ROOM) {
+  if (left === LEFT && right === RIGHT) return false;
+  LEFT = left;
+  RIGHT = right;
+  turned.clear();
+  return true;
+}
+
+const STEPS = 24;
+export const trim = (along: number, side: number) => 4 + 0.06 * Math.hypot(along, side);
+export function turnIn(yaw: number, along: number, side: number, wall = RIGHT, edge = LEFT) {
+  const room = wall - trim(along, side);
+  const left = edge - trim(along, side);
   const right = (p: number) => Math.max(0, -Math.cos(p)) * along + Math.sin(p) * side;
   let most = Math.PI;
   if (Math.hypot(along, side) > room) {
@@ -53,7 +69,22 @@ export function turnIn(yaw: number, along: number, side: number, room = ROOM) {
     }
     most = lo;
   }
-  return Math.PI + Math.atan2(Math.sin(yaw - Math.PI), Math.cos(yaw - Math.PI)) * (most / Math.PI);
+  const out = Math.PI + Math.atan2(Math.sin(yaw - Math.PI), Math.cos(yaw - Math.PI)) * (most / Math.PI);
+  const wide = (p: number) => Math.max(0, -Math.cos(p)) * along + Math.abs(Math.sin(p)) * side;
+  const fits = (p: number) => wide(p) <= left && Math.max(0, Math.cos(p)) * along + Math.abs(Math.sin(p)) * side <= room;
+  if (fits(out)) return out;
+  const to = Math.sin(out) < 0 ? -Math.PI / 2 : Math.PI / 2;
+  const d = Math.atan2(Math.sin(to - out), Math.cos(to - out));
+  let i = 1;
+  while (i < STEPS && !fits(out + (d * i) / STEPS)) i++;
+  let lo = (i - 1) / STEPS;
+  let hi = i / STEPS;
+  for (let j = 0; j < 12; j++) {
+    const mid = (lo + hi) / 2;
+    if (fits(out + d * mid)) hi = mid;
+    else lo = mid;
+  }
+  return out + d * hi;
 }
 
 export const KINDS = ["drop", "lance", "tooth", "ivy", "fern", "fan", "split"] as const;
@@ -103,15 +134,15 @@ export const FAN_SPREAD = 0.45;
 export const sideOf = (s: Leaf) => (s.kind === "fan" || s.kind === "fern" ? FAN_SPREAD : s.width * 0.5 + CURL[s.kind]);
 export const twigOf = (s: Leaf) => (s.branch ? Math.min(230, 60 + 0.01 * s.y) : 0);
 const turned = new Map<string, number>();
-export function leafYaw(s: Leaf, yaw = s.yaw, room = ROOM) {
-  const turn = () => turnIn(yaw, Math.cos(s.rise) * s.length * LEAF_REACH, sideOf(s) * s.length, room);
-  if (room !== ROOM) return turn();
+export function leafYaw(s: Leaf, yaw = s.yaw, room = RIGHT, left = LEFT) {
+  const turn = () => turnIn(yaw, Math.cos(s.rise) * s.length * LEAF_REACH, sideOf(s) * s.length, room, left);
+  if (room !== RIGHT || left !== LEFT) return turn();
   const key = `${s.k}|${yaw}`;
   let out = turned.get(key);
   if (out === undefined) turned.set(key, (out = turn()));
   return out;
 }
-export const branchYaw = (s: Leaf) => turnIn(s.yaw + Math.PI, twigOf(s), sideOf(s) * s.length * 0.6);
+export const branchYaw = (s: Leaf) => turnIn(s.yaw + Math.PI, twigOf(s), sideOf(s) * s.length * 0.6, RIGHT, LEFT - sideOf(s) * s.length * 0.6);
 
 export function leaf(k: number): Leaf {
   const r = rand(k);
