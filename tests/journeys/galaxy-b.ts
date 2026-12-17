@@ -10,6 +10,7 @@ const flat = (a: number[], up: number[]) => sub(a, scale(up, dot(a, up)));
 const len = (a: number[]) => Math.hypot(...a);
 const CARRY = 0.3;
 const REACH = 0.85;
+const GLIDE = 0.2;
 
 interface Far {
   id: string;
@@ -138,7 +139,7 @@ export function galaxy(page: Page, play: Player) {
       const to = flat(sub(target, s.pos), s.up);
       return { s, d: len(to), above: dot(sub(target, s.pos), s.up) };
     },
-    async walk(target: V, o: { near?: number; maxMs?: number; run?: boolean; pulse?: number; trace?: boolean } = {}) {
+    async walk(target: V, o: { near?: number; maxMs?: number; run?: boolean; pulse?: number; glide?: boolean; trace?: boolean } = {}) {
       const near = o.near ?? 0.5;
       const t0 = (await seen()).t;
       for (;;) {
@@ -149,7 +150,8 @@ export function galaxy(page: Page, play: Player) {
         if (d < near && Math.abs(above) < 1) return true;
         const a = await seen();
         if (o.trace) console.log("  walk", JSON.stringify(a.pos.map((c, i) => Math.round((c - target[i]) * 10) / 10)), a.grounded, "t", a.t);
-        await g.press(o.run ? ["KeyW", "ShiftLeft"] : ["KeyW"], (o.pulse ? Math.min(o.pulse, Math.max(50, d * 90)) : Math.max(90, Math.min(700, d * 150))) / 1000);
+        if (o.glide) await g.glide(target);
+        else await g.press(o.run ? ["KeyW", "ShiftLeft"] : ["KeyW"], (o.pulse ? Math.min(o.pulse, Math.max(50, d * 90)) : Math.max(90, Math.min(700, d * 150))) / 1000);
         if (o.pulse) await g.game(0.12);
         const b = await seen();
         if (b.deaths > a.deaths) {
@@ -160,6 +162,33 @@ export function galaxy(page: Page, play: Player) {
       const s = await seen();
       console.log("walk timed out at", JSON.stringify(s.pos), "up", JSON.stringify(s.up), "toward", JSON.stringify(target), "left", len(flat(sub(target, s.pos), s.up)).toFixed(2));
       return false;
+    },
+    async glide(target: V) {
+      const ahead = await page.evaluate(
+        ([p, stop]) =>
+          new Promise<number>((done) => {
+            const where = () => (window as unknown as { __galaxy: { where(p: V): { ahead: number } } }).__galaxy.where(p).ahead;
+            const key = (type: string) => window.dispatchEvent(new KeyboardEvent(type, { code: "KeyW" }));
+            let last = where();
+            let frames = 0;
+            key("keydown");
+            const frame = () => {
+              const a = where();
+              if (a - Math.max(0, last - a) <= stop || ++frames > 300) {
+                key("keyup");
+                done(a);
+              } else {
+                last = a;
+                requestAnimationFrame(frame);
+              }
+            };
+            requestAnimationFrame(frame);
+          }),
+        [target, GLIDE] as const,
+      );
+      await g.game(0.15);
+      const e = await seen();
+      console.log("glided", len(flat(sub(target, e.pos), e.up)).toFixed(2), "from target, above", dot(sub(e.pos, target), e.up).toFixed(2), "released", ahead.toFixed(2), "ahead", "deaths", e.deaths);
     },
     async jumpTo(target: V, o: { hold?: number; lead?: number; maxMs?: number; run?: boolean; stop?: number; fast?: boolean; next?: V; trace?: boolean } = {}) {
       const lives = (await seen()).deaths;

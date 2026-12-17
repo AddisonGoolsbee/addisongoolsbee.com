@@ -34,7 +34,7 @@ test("rusk: honey moat, crumbs, stairs, glazed bar, summit lamp", async ({ page,
   const crumbs = many("crumbs");
   for (const [i, c] of crumbs.entries()) expect((await g.jumpTo(c, { fast: i > 0, next: crumbs[i + 1] })).deaths, `crumb ${i}`).toBe(0);
   expect(await g.course([...many("stairs"), one("ledge")], { hold: 450 }), "the crumb stairs climb to the ledge").toBe(true);
-  expect(await g.walk(one("under"))).toBe(true);
+  expect(await g.walk(one("under"), { glide: true })).toBe(true);
   await g.shot(shots("rusk-2-ledge"));
   const bar = one("bar");
   await page.keyboard.down("Space");
