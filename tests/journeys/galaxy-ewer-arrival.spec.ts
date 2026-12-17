@@ -183,7 +183,8 @@ async function fall(page: Page, label: string, jump: () => Promise<void>) {
   const died = frames.find((f) => f.dying);
   console.log(`ewer ${label} at ${fps.toFixed(0)} fps: off ${off?.t.toFixed(2)} s, ripples in sight ${seen?.t.toFixed(2)} s, sea ${died?.t.toFixed(2)} s | ${frames.map((f) => `${f.t.toFixed(2)}${f.air ? "a" : "g"}${f.seen ? "R" : ""}${f.dying ? "D" : ""}`).join(" ")}`);
   const landed = frames.find((f) => off && f.t > off.t && !f.air);
-  return { off, seen, died: died && (!landed || landed.t >= died.t - 0.4) ? died : undefined, landed };
+  const dark = frames.filter((f) => f.air && !f.seen && seen && f.t > seen.t && (!died || f.t < died.t));
+  return { off, seen, died: died && (!landed || landed.t >= died.t - 0.4) ? died : undefined, landed, dark };
 }
 
 const waitWet = async (page: Page, p: V) => {
@@ -195,15 +196,21 @@ const waitWet = async (page: Page, p: V) => {
   }
 };
 
-for (const kind of ["forward off the rim", "sideways off the walkway"] as const)
+const JUMPS = {
+  "forward off the rim": { from: "mod.ground(mod.around(13, 228)).at", ahead: "mod.ground(mod.around(50, 228)).at", lands: "mod.ground(mod.around(50, 228)).at", key: "KeyW", label: "ewer-fall-rim" },
+  "sideways off the walkway": { from: "mod.onHandle(0.12).at", ahead: "mod.onHandle(0.25).at", lands: "mod.ground(mod.around(84, 238)).at", key: "KeyA", label: "ewer-fall-walkway" },
+  "forward over the shelf rail": { via: "mod.onHandle(0.3).at", from: "mod.onHandle(0.44, -0.7).at", ahead: "mod.onHandle(0.44, -8).at", lands: null, key: "KeyW", label: "ewer-fall-shelf" },
+} as const;
+for (const kind of Object.keys(JUMPS) as (keyof typeof JUMPS)[])
   test(`ewer: jumping ${kind} into the sea, the ripples are in sight from take off, over a second before the sea takes you`, async ({ page, play }) => {
     test.setTimeout(300_000);
     const g = galaxy(page, play);
     await g.open("ewer");
-    const label = kind === "forward off the rim" ? "ewer-fall-rim" : "ewer-fall-walkway";
-    const from = await g.points<V>(E, kind === "forward off the rim" ? "mod.ground(mod.around(13, 228)).at" : "mod.onHandle(0.12).at");
-    const ahead = await g.points<V>(E, kind === "forward off the rim" ? "mod.ground(mod.around(50, 228)).at" : "mod.onHandle(0.25).at");
-    let lands = await g.points<V>(E, kind === "forward off the rim" ? "mod.ground(mod.around(50, 228)).at" : "mod.ground(mod.around(84, 238)).at");
+    const jump = JUMPS[kind];
+    const label = jump.label;
+    const from = await g.points<V>(E, jump.from);
+    const ahead = await g.points<V>(E, jump.ahead);
+    let lands = jump.lands ? await g.points<V>(E, jump.lands) : null;
     let result: Awaited<ReturnType<typeof fall>> | null = null;
     for (let tryNo = 1; tryNo <= 4 && !result?.died; tryNo++) {
       if (tryNo > 1) {
@@ -211,11 +218,12 @@ for (const kind of ["forward off the rim", "sideways off the walkway"] as const)
         await hook(page, "start", "ewer");
         await play.sleep(600);
       }
+      if ("via" in jump) await goTo(page, play, await g.points<V>(E, jump.via));
       await goTo(page, play, from);
       await face(page, play, ahead);
       await play.sleep(300);
-      await waitWet(page, lands);
-      const key = kind === "forward off the rim" ? "KeyW" : "KeyA";
+      if (lands) await waitWet(page, lands);
+      const key = jump.key;
       result = await fall(page, `${label}-try${tryNo}`, async () => {
         await page.keyboard.down(key);
         await play.sleep(150);
@@ -230,6 +238,7 @@ for (const kind of ["forward off the rim", "sideways off the walkway"] as const)
     expect(result!.seen, "ripples in sight before the sea").toBeDefined();
     expect(result!.seen!.t - result!.off!.t, "ripples in sight this soon after take off, game seconds").toBeLessThanOrEqual(0.3);
     expect(result!.died!.t - result!.seen!.t, "ripples in sight this long before the sea takes you, game seconds").toBeGreaterThanOrEqual(1);
+    expect(result!.dark.map((f) => f.t.toFixed(2)), "airborne frames after the ripples first show and before the sea with no ripples in sight").toEqual([]);
   });
 
 test.describe("on a phone", () => {
