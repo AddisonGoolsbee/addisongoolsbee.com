@@ -194,21 +194,20 @@ describe("high five ladder", () => {
     expect(step()).toBe(1000);
   });
 
-  it("counts ten times while the quiet mittens are on, which they are from the moment you own them, and the neighbour hears nothing", () => {
+  it("counts ten times while the quiet mittens are on, which they are from the moment you own them, and every clap still presses like a bare one", () => {
     sealed(30_000);
     const before = hf.highFivePress();
     expect(up.multiplier()).toBe(1);
     pocket.give("quiet-power-mittens");
     expect(up.multiplier()).toBe(10);
-    expect(up.hushed()).toBe(true);
     const was = myHighFives();
     press();
     expect(myHighFives() - was).toBe(10);
-    expect(hf.highFivePress()).toBe(before);
+    expect(hf.highFivePress()).toBe(before + 1);
     pocket.give(up.CLAP_RINGS[0]);
     expect(up.multiplier()).toBe(100);
     wearMittens(false);
-    expect([up.multiplier(), up.hushed()]).toEqual([10, false]);
+    expect(up.multiplier()).toBe(10);
     expect(localStorage.getItem(MITTENS_STORE)).toBe("off");
     wearMittens(true);
     expect(up.multiplier()).toBe(100);

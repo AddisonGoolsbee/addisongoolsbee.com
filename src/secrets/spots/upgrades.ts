@@ -45,4 +45,3 @@ window.addEventListener("storage", (e) => {
 
 export const autoClapping = () => hasAutoClapper() && autoSwitch();
 export const muted = () => hasAutoClapper() && muteSwitch();
-export const hushed = () => muted() || mittensOn();

@@ -125,6 +125,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     let view: View = { x: 0, y: 0, tilt: TILT, fit: 1 };
     const unfurling = new Map<number, number>();
     const squash = spring(3.2, 0.32);
+    let bounces = 0;
     const sway = spring(1.7, 0.25);
     const pop = spring(2.6, 0.3);
     const wobble = spring(2.2, 0.18);
@@ -464,6 +465,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
         () => {
           if (timer || hushed) wait(IDLE);
           if (calm) return;
+          bounces++;
           squash.v += 160;
           sway.v += 40 * (side = -side);
           wakeStage();
@@ -644,6 +646,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
             }
             return null;
           },
+          bounces: () => bounces,
           stem: () => hits().filter((h) => h.part === "stem").flatMap((h) => h.pts.map((p) => toScreen(view, p))),
         },
       });
