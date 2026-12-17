@@ -1,16 +1,16 @@
-import { branchYaw, FAN_SPREAD, leaf, LEAF_REACH, leafY, leafYaw, leftRoom, maturity, radius, rightRoom, ROOM, sideOf, trim, twigOf, type Leaf } from "./model";
-import { BLOOM_REACH, PETAL_MOST, POT, SEED_Y } from "./mesh";
+import { bandKey, branchYaw, FAN_SPREAD, leaf, LEAF_REACH, leafY, leafYaw, maturity, poseOf, radius, ROOM, sideOf, twigOf, type Band, type Leaf } from "./model";
+import { POT, SEED_Y } from "./mesh";
 import type { Box } from "./bounds";
 
 export interface Spot {
   right: number;
   bottom: number;
   fit: number;
-  rooms: [number, number];
+  band: Band | null;
 }
 
 export const EDGE_GAP = 8;
-export const CARD_GAP = 4;
+export const BEHIND = 16;
 const INK = 4;
 const STEP = 12;
 const SEED_REACH = 18;
@@ -33,8 +33,7 @@ interface Arm {
 interface Shape {
   leaves: number;
   shown: number;
-  left: number;
-  right: number;
+  band: string;
   stem: { y: number; r: number }[];
   arms: Arm[];
 }
@@ -44,11 +43,11 @@ let cached: Shape | null = null;
 function arm(y: number, yaw: number, along: number, side: number, length: number, stem: number): Arm {
   const c = Math.cos(yaw);
   const s = Math.abs(Math.sin(yaw));
-  return { from: y - length * 0.6, to: y + length * LEAF_REACH, left: Math.min(0, c * along) - s * side - stem, right: Math.min(rightRoom(), Math.max(0, c * along) + s * side + stem) };
+  return { from: y - length * 0.6, to: y + length * LEAF_REACH, left: Math.min(0, c * along) - s * side - stem, right: Math.min(ROOM, Math.max(0, c * along) + s * side + stem) };
 }
 
 function shapeOf(leaves: number, shown: number): Shape {
-  if (cached && cached.leaves === leaves && cached.shown === shown && cached.left === leftRoom() && cached.right === rightRoom()) return cached;
+  if (cached && cached.leaves === leaves && cached.shown === shown && cached.band === bandKey()) return cached;
   const stem = [];
   for (let y = 0; y <= shown; y += STEP) stem.push({ y, r: radius(y, shown) });
   const arms: Arm[] = [];
@@ -57,18 +56,22 @@ function shapeOf(leaves: number, shown: number): Shape {
     if (y > shown) break;
     const s = spec(k);
     const size = maturity(k, shown);
-    const along = Math.cos(s.rise) * s.length * size * LEAF_REACH;
+    const [yaw, rise] = poseOf(s, leafYaw(s));
+    const along = Math.cos(rise) * s.length * size * LEAF_REACH;
     const side = sideOf(s) * s.length * size;
     const length = s.length * size;
     const stem = radius(y, shown);
-    arms.push(arm(y, leafYaw(s), along, side, length, stem));
-    if (s.twin) arms.push(arm(y, leafYaw(s, s.yaw + Math.PI), along, side, length, stem));
+    arms.push(arm(y, yaw, along, side, length, stem));
+    if (s.twin) {
+      const [back, up] = poseOf(s, leafYaw(s, s.yaw + Math.PI));
+      arms.push(arm(y, back, Math.cos(up) * s.length * size * LEAF_REACH, side, length, stem));
+    }
     if (s.branch) {
       const twig = twigOf(s) * size;
-      arms.push({ ...arm(y, branchYaw(s), twig + length * 0.6 * LEAF_REACH, FAN_SPREAD * length, twig + length, stem), right: rightRoom() });
+      arms.push({ ...arm(y, branchYaw(s), twig + length * 0.6 * LEAF_REACH, FAN_SPREAD * length, twig + length, stem), right: ROOM });
     }
   }
-  return (cached = { leaves, shown, left: leftRoom(), right: rightRoom(), stem, arms });
+  return (cached = { leaves, shown, band: bandKey(), stem, arms });
 }
 
 export function reach(lo: number, hi: number, leaves: number, shown: number) {
@@ -113,25 +116,13 @@ export function plantBoxes(vw: number, vh: number, leaves: number, shown: number
   return boxes;
 }
 
-export const potRight = (fit: number, room = ROOM) => EDGE_GAP + INK + room * fit;
+export const potRight = (fit: number) => EDGE_GAP + INK + ROOM * fit;
 
-const SLACK = 2;
-const sides = [POT.rim];
-function need(leaves: number, bloom: boolean) {
-  for (let k = sides.length; k <= leaves; k++) {
-    const s = spec(k);
-    const side = sideOf(s) * s.length;
-    sides.push(Math.max(sides[k - 1], side + trim(Math.cos(s.rise) * s.length * LEAF_REACH, side)));
-  }
-  return Math.max(sides[Math.max(0, leaves)], bloom ? PETAL_MOST * BLOOM_REACH + 4 : 0) + SLACK;
-}
-
-export function plantSpot(vw: number, vh: number, ground: number, card: number | null, leaves: number, bloom: boolean): Spot {
+export function plantSpot(vw: number, vh: number, ground: number, card: Box | null): Spot {
   const fit = plantFit(vw, vh);
-  if (card === null) return { fit, rooms: [Infinity, ROOM], right: potRight(fit), bottom: ground - POT.depth * (1 - fit) };
-  const wide = need(leaves, bloom);
-  const right = Math.max(ROOM, wide);
-  const room = vw - EDGE_GAP - 2 * INK - CARD_GAP - card;
-  const fits = Math.max(0, Math.min(fit, room / (right + wide)));
-  return { fit: fits, rooms: [fits ? room / fits - right : 0, right], right: potRight(fits, right), bottom: ground - POT.depth * (1 - fits) };
+  const right = potRight(fit);
+  const bottom = ground - POT.depth * (1 - fit);
+  const base = vh - bottom;
+  const band = card && { lo: (base - card.bottom) / fit, hi: (base - card.top) / fit, left: (vw - right - card.right + BEHIND - INK) / fit };
+  return { fit, right, bottom, band };
 }

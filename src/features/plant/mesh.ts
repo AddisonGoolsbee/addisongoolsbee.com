@@ -1,6 +1,6 @@
 import { ramps, rgb, type PaletteName } from "../../palette";
 import type { Mesh, V } from "../moon/mesh";
-import { branchYaw, FLOWER_AT, heightAt, leaf, leafY, leafYaw, leftRoom, maturity, radius, rand, rightRoom, spacing, stemAt, twigOf, type Kind, type Leaf } from "./model";
+import { bandKey, branchYaw, FLOWER_AT, heightAt, leaf, leafY, leafYaw, maturity, poseOf, radius, rand, ROOM, spacing, stemAt, twigOf, type Kind, type Leaf } from "./model";
 
 const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -377,17 +377,14 @@ function nest(t: Tris, at: V, size: number, bird: PaletteName, seed: number, hop
   t.sheet(add(tail, mul(sd, 0.14 * b)), add(tail, mul(sd, -0.14 * b)), add(tail, add(mul(fw, -0.5 * b), mul(UP, 0.32 * b))), UP, mix(tone, color("ink"), 0.35), ZERO, ZERO, mul(fw, -LEAF_HULL));
 }
 
-export const PETAL_MOST = 65;
-export const BLOOM_REACH = 1.5;
 function flower(t: Tris, h: number, o: Open) {
   const e = ease(o.open);
   const tip = stemAt(h);
   const axis = unit(add(stemTangent(h), mul(FACE, 0.7)));
-  const petal = (45 + Math.min(PETAL_MOST - 45, 0.004 * (h - heightAt(FLOWER_AT)))) * o.grow;
-  const nod = Math.min(petal, Math.max(0, leftRoom() - petal * BLOOM_REACH));
-  const center = add(tip, [-nod, petal * 0.35, 0]);
+  const petal = (45 + Math.min(20, 0.004 * (h - heightAt(FLOWER_AT)))) * o.grow;
+  const center = add(tip, [-petal, petal * 0.35, 0]);
   const neck = Math.max(1.6, radius(h, h));
-  tube(t, [tip, add(tip, [-nod * 0.25, petal * 0.3, 0]), add(center, mul(axis, -2))], [neck, neck * 0.9, neck * 0.8], GREEN[4], 991);
+  tube(t, [tip, add(tip, [-petal * 0.25, petal * 0.3, 0]), add(center, mul(axis, -2))], [neck, neck * 0.9, neck * 0.8], GREEN[4], 991);
   const spin = o.swing ?? 0;
   const layers: [number, number, PaletteName, PaletteName, number, number][] = [
     [8, 1, "berry", "cream", 0.22, 0],
@@ -430,7 +427,7 @@ function branch(t: Tris, spec: Leaf, at: V, d: V, stemR: number, size: number, o
   for (let i = 0; i < spec.branch; i++) {
     const j = Math.min(steps, 2 + Math.round(((steps - 2) * (i + 1)) / spec.branch));
     const bd = unit(sub(pts[j], pts[j - 1]));
-    leafAt(t, { ...small, k: spec.k * 13 + i }, pts[j], bd, lerp(r0, 1.2, j / (pts.length - 1)), size, o, leafYaw(small, yaw + (i % 2 ? 1.3 : -1.3), rightRoom() - pts[j][0], leftRoom() + pts[j][0]), spec.k);
+    leafAt(t, { ...small, k: spec.k * 13 + i }, pts[j], bd, lerp(r0, 1.2, j / (pts.length - 1)), size, o, leafYaw(small, yaw + (i % 2 ? 1.3 : -1.3), ROOM - pts[j][0]), spec.k);
   }
   if (spec.bird) nest(t, pts[steps - 3], size * o.grow, spec.bird, spec.k, o.hop ?? 0);
 }
@@ -441,8 +438,12 @@ function addLeaf(t: Tris, k: number, h: number, o: Open) {
   const d = stemTangent(spec.y);
   const r = radius(spec.y, h);
   const size = maturity(k, h);
-  leafAt(t, spec, at, d, r, size, o, leafYaw(spec));
-  if (spec.twin) leafAt(t, { ...spec, k: k + 100_000, special: null }, at, d, r, size, o, leafYaw(spec, spec.yaw + Math.PI), k);
+  const [yaw, rise] = poseOf(spec, leafYaw(spec));
+  leafAt(t, { ...spec, rise }, at, d, r, size, o, yaw);
+  if (spec.twin) {
+    const [back, up] = poseOf(spec, leafYaw(spec, spec.yaw + Math.PI));
+    leafAt(t, { ...spec, k: k + 100_000, special: null, rise: up }, at, d, r, size, o, back, k);
+  }
   if (spec.branch) branch(t, spec, at, d, r, size, o);
 }
 
@@ -471,7 +472,7 @@ const firstLeaf = (y: number) => {
 const KEEP = 800;
 const built = new Map<string, { mesh: Mesh; hits: Hit[] }>();
 function still(k: number, h: number) {
-  const key = `${k}|${h}|${leftRoom()}|${rightRoom()}`;
+  const key = `${k}|${h}|${bandKey()}`;
   let part = built.get(key);
   if (!part) {
     const t = new Tris();

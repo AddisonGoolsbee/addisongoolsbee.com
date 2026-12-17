@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { POT, sectionTris, SECTION, tipStart, tipTris, toMesh } from "../../src/features/plant/mesh";
-import { FLOWER_AT, FULL_GROWN, heightAt, leavesAt, ROOM, setRooms, stemAt } from "../../src/features/plant/model";
-import { CARD_GAP, EDGE_GAP, plantBoxes, plantFit, plantSpot, potRight, reach } from "../../src/features/plant/spot";
+import { eventTris, POT, sectionTris, SECTION, tipStart, tipTris, toMesh } from "../../src/features/plant/mesh";
+import { FLOWER_AT, FULL_GROWN, heightAt, leafY, leavesAt, setBand, stemAt } from "../../src/features/plant/model";
+import { BEHIND, EDGE_GAP, plantBoxes, plantFit, plantSpot, potRight, reach } from "../../src/features/plant/spot";
 import { cardBox, portraitBox } from "../../src/features/space/layout";
 
 const BOTTOM = 32;
@@ -20,10 +20,9 @@ function parts(n: number) {
   return out;
 }
 
-const drawn = new Map<string, { left: number; right: number; bands: Map<number, { left: number; right: number }> }>();
-function drawnX(n: number, rooms: [number, number] = [Infinity, ROOM]) {
-  setRooms(...rooms);
-  const known = drawn.get(`${n}|${rooms}`);
+const drawn = new Map<number, { left: number; right: number; bands: Map<number, { left: number; right: number }> }>();
+function drawnX(n: number) {
+  const known = drawn.get(n);
   if (known) return known;
   let left = Infinity;
   let right = -Infinity;
@@ -42,7 +41,7 @@ function drawnX(n: number, rooms: [number, number] = [Infinity, ROOM]) {
     }
   }
   const out = { left, right, bands };
-  drawn.set(`${n}|${rooms}`, out);
+  drawn.set(n, out);
   return out;
 }
 
@@ -54,76 +53,86 @@ describe("plant spot", () => {
         for (const hit of t.hits.filter((h) => h.part === "stem")) for (const p of hit.pts) expect([p[0], p[2]], `${n}`).toEqual([0, 0]);
   });
 
-  const cardRight = (vw: number, vh: number) => cardBox(vw, vh, portraitBox(vw, vh)).right;
-  const spotAt = (vw: number, vh: number, n: number, corner = 0) => plantSpot(vw, vh, BOTTOM + corner, cardRight(vw, vh), leavesAt(n), n >= FLOWER_AT);
+  const INK = 4;
+  const card = (vw: number, vh: number) => cardBox(vw, vh, portraitBox(vw, vh));
+  const spotAt = (vw: number, vh: number, corner = 0) => plantSpot(vw, vh, BOTTOM + corner, card(vw, vh));
 
-  it("scales the whole plant by one number: the screen's, or less when the card leaves less room beside it", () => {
-    for (const [vw, vh] of SIZES)
-      for (const n of COUNTS)
-        for (const corner of [0, CORNER]) {
-          expect(plantSpot(vw, vh, BOTTOM + corner, null, leavesAt(n), n >= FLOWER_AT).fit).toBe(plantFit(vw, vh));
-          expect(spotAt(vw, vh, n, corner).fit).toBeLessThanOrEqual(plantFit(vw, vh));
-        }
+  it("scales the whole plant by one number that only the screen size sets", () => {
+    for (const [vw, vh] of SIZES) {
+      const fit = plantFit(vw, vh);
+      for (const corner of [0, CORNER]) expect(spotAt(vw, vh, corner).fit).toBe(fit);
+    }
     const sorted = [...SIZES].sort((a, b) => a[0] * a[1] - b[0] * b[1]);
     for (let i = 1; i < sorted.length; i++) expect(plantFit(sorted[i][0], sorted[i][1])).toBeGreaterThanOrEqual(plantFit(sorted[i - 1][0], sorted[i - 1][1]));
     expect(plantFit(1440, 900)).toBeCloseTo(1, 1);
-    expect(spotAt(2560, 1440, FULL_GROWN).fit).toBe(plantFit(2560, 1440));
+    expect(plantFit(390, 844)).toBeGreaterThan(0.45);
   });
 
-  it("keeps the pot in the bottom right corner a small gap in from the edge, standing on the corner entrance when there is one", () => {
+  it("keeps the pot flush in the bottom right corner a small gap in from the edge, standing on the corner entrance when there is one", () => {
     for (const [vw, vh] of SIZES)
       for (const corner of [0, CORNER]) {
-        const spot = spotAt(vw, vh, 2000, corner);
-        expect(spot.right).toBe(potRight(spot.fit, spot.rooms[1]));
+        const spot = spotAt(vw, vh, corner);
+        expect(spot.right).toBe(potRight(spot.fit));
+        expect(spot.right - POT.rim * spot.fit).toBeLessThanOrEqual(EDGE_GAP + 4 + 3 * spot.fit + 1e-9);
         expect(spot.bottom - POT.depth * spot.fit).toBeCloseTo(BOTTOM + corner - POT.depth);
       }
   });
 
-  it("turns its leaves in to fit whatever room the card leaves beside the stem", () => {
-    for (const n of COUNTS)
-      for (const [vw, vh] of [[390, 844], [768, 1024], [1280, 800], [1440, 900], [1920, 1080]] as const) {
-        const spot = spotAt(vw, vh, n);
-        const { left, right } = drawnX(n, spot.rooms);
-        expect(left, `${vw}x${vh} ${n} claps`).toBeGreaterThanOrEqual(-spot.rooms[0]);
-        expect(right, `${vw}x${vh} ${n} claps`).toBeLessThanOrEqual(spot.rooms[1]);
+  it("keeps every leaf, branch and flower on screen at every size and every height", () => {
+    setBand(null);
+    for (const n of COUNTS) {
+      const { left, right } = drawnX(n);
+      for (const [vw, vh] of SIZES) {
+        const spot = spotAt(vw, vh);
+        const at = `${vw}x${vh} ${n} claps`;
+        const x = vw - spot.right;
+        expect(x + right * spot.fit, `${at} right`).toBeLessThanOrEqual(vw - EDGE_GAP);
+        expect(x + left * spot.fit, `${at} left`).toBeGreaterThanOrEqual(0);
       }
+    }
   });
 
-  it("keeps the whole plant right of the card and a small gap in from the screen edge at every size and height", () => {
+  it(`tips the leaves level with the card up so they reach at most ${BEHIND} px behind it on desktops and ${2 * BEHIND} px on tablets`, () => {
     const rows: string[] = [];
-    for (const n of COUNTS)
-      for (const [vw, vh] of SIZES)
-        for (const corner of [0, CORNER]) {
-          const spot = spotAt(vw, vh, n, corner);
-          const at = `${vw}x${vh} ${n} claps corner ${corner}`;
-          if (spot.fit === 0) {
-            rows.push(`${at}: no room, not drawn`);
-            continue;
-          }
-          const x = vw - spot.right;
-          const card = cardRight(vw, vh) + CARD_GAP;
-          expect(x - spot.rooms[0] * spot.fit - 4, `${at} card`).toBeGreaterThanOrEqual(card - 1e-9);
-          expect(x + spot.rooms[1] * spot.fit + 4, `${at} edge`).toBeLessThanOrEqual(vw - EDGE_GAP + 1e-9);
-          expect(vh - spot.bottom + POT.depth * spot.fit, `${at} pot bottom`).toBeLessThanOrEqual(vh - corner);
-          rows.push(`${at}: fit ${spot.fit.toFixed(3)}, rooms ${spot.rooms.map((r) => r.toFixed(0))}`);
+    const worst = { desk: -Infinity, tablet: -Infinity };
+    for (const n of COUNTS) {
+      const h = heightAt(n);
+      for (const [vw, vh] of SIZES) {
+        if (vw < 640) continue;
+        const spot = spotAt(vw, vh);
+        const band = spot.band!;
+        setBand(band);
+        const x = vw - spot.right;
+        let most = -Infinity;
+        for (let k = 1; k <= leavesAt(n) && leafY(k) <= band.hi; k++) {
+          if (leafY(k) < band.lo - 300) continue;
+          const p = toMesh(eventTris(k, h, { grow: 1, open: 1 })).positions;
+          for (let i = 0; i < p.length; i += 3) if (p[i + 1] >= band.lo && p[i + 1] <= band.hi) most = Math.max(most, card(vw, vh).right - (x + p[i] * spot.fit));
         }
+        rows.push(`${vw}x${vh} ${n}: ${most.toFixed(1)} px behind the card`);
+        const kind = vw >= 1024 && vw > vh ? "desk" : "tablet";
+        worst[kind] = Math.max(worst[kind], most);
+      }
+    }
+    setBand(null);
     if (process.env.PLANT_TABLE) console.log(rows.join("\n"));
+    expect(worst.desk).toBeLessThanOrEqual(BEHIND - INK);
+    expect(worst.tablet).toBeLessThanOrEqual(2 * BEHIND - INK);
   });
 
   it("publishes boxes that hold the drawn plant, so planets rest clear of it", () => {
+    setBand(null);
     for (const n of COUNTS) {
+      const { bands } = drawnX(n);
       const h = heightAt(n);
-      for (const rooms of [[Infinity, ROOM], spotAt(1440, 900, n).rooms] as [number, number][]) {
-        const { bands } = drawnX(n, rooms);
-        for (const [band, b] of bands) {
-          const lo = band * 40;
-          if (lo > h) continue;
-          const r = reach(lo, lo + 40, leavesAt(n), h);
-          expect(r.right, `${n} at ${lo} rooms ${rooms}`).toBeGreaterThanOrEqual(b.right - 2);
-          expect(r.left, `${n} at ${lo} rooms ${rooms}`).toBeLessThanOrEqual(b.left + 2);
-        }
+      for (const [band, b] of bands) {
+        const lo = band * 40;
+        if (lo > h) continue;
+        const r = reach(lo, lo + 40, leavesAt(n), h);
+        expect(r.right, `${n} at ${lo}`).toBeGreaterThanOrEqual(b.right - 2);
+        expect(r.left, `${n} at ${lo}`).toBeLessThanOrEqual(b.left + 2);
       }
-      const spot = spotAt(1440, 900, n);
+      const spot = spotAt(1440, 900);
       const boxes = plantBoxes(1440, 900, leavesAt(n), h, spot);
       expect(boxes[0].bottom).toBeCloseTo(900 - BOTTOM + POT.depth);
       for (const box of boxes) expect(box.right).toBeLessThanOrEqual(1440);
