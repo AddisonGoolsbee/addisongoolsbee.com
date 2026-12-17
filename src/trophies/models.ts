@@ -192,6 +192,31 @@ async function digitTexture() {
 
 const ROLL = { at: 0.9, time: 0.8 };
 
+function highFive() {
+  const gold = C("gold");
+  const out: BufferGeometry[] = [
+    part(chamferBox(0.1, 0.104, 0.034, 0.012), gold, { at: [0, 0.07, 0], jitter: 0.05, seed: 21 }),
+    part(chamferBox(0.094, 0.026, 0.03, 0.01), C("gold-hi"), { at: [0, 0.112, 0.004], jitter: 0.04, seed: 22 }),
+    part(rod(0.036, 0.05, 10, 0.01), gold, { at: [0, 0.004, 0], scale: [1, 1, 0.62], seed: 23 }),
+    part(ring(0.038, 0.009, 4, 16), C("gold-lo"), { at: [0, -0.018, 0], rot: [Math.PI / 2, 0, 0], scale: [1, 0.62, 1], seed: 24 }),
+  ];
+  const fingers: [number, number][] = [
+    [-0.036, 0.074],
+    [-0.012, 0.09],
+    [0.012, 0.086],
+    [0.036, 0.068],
+  ];
+  fingers.forEach(([x, len], i) => {
+    out.push(...segments(at(x, 0.118, 0).multiply(turn(0, 0, -x * 2.2)), [len * 0.55, len * 0.45], 0.0112, new Euler(0.06, 0, 0), gold, 25 + i * 3));
+  });
+  out.push(...segments(at(0.046, 0.05, 0.004).multiply(turn(0.2, 0, -0.95)), [0.04, 0.034], 0.0145, new Euler(0.1, 0, 0.18), gold, 40));
+  return out;
+}
+
+function clapRing() {
+  return ring(1, 0.22, 3, 10);
+}
+
 export async function odometer(): Promise<TrophyModel> {
   const root = new Group();
   const parts: BufferGeometry[] = [
@@ -204,32 +229,13 @@ export async function odometer(): Promise<TrophyModel> {
     part(chamferBox(0.018, 0.12, 0.02, 0.005), C("gold"), { at: [0.205, 0.115, 0.09], seed: 7 }),
     part(chamferBox(0.008, 0.016, 0.008, 0.002), C("ink"), { at: [-0.1, 0.1, 0.103], rot: [0, 0, -0.3], seed: 8 }),
     part(chamferBox(0.008, 0.016, 0.008, 0.002), C("ink"), { at: [0.05, 0.1, 0.103], rot: [0, 0, -0.3], seed: 9 }),
-    part(rod(0.028, 0.03, 10, 0.008), C("gold-lo"), { at: [0, 0.192, 0], seed: 10 }),
-    part(rod(0.02, 0.24, 8, 0.006, 0.011), C("gold"), { at: [0, 0.32, 0], seed: 11 }),
-    part(ring(0.024, 0.006, 4, 14), C("gold-hi"), { at: [0, 0.29, 0], rot: [Math.PI / 2, 0, 0], seed: 12 }),
-    part(ring(0.019, 0.005, 4, 14), C("gold-hi"), { at: [0, 0.39, 0], rot: [Math.PI / 2, 0, 0], seed: 13 }),
+    part(lathe([[0, 0], [0.07, 0], [0.07, 0.012], [0.05, 0.024], [0, 0.024]], 12), C("gold-lo"), { at: [0, 0.179, 0], seed: 10 }),
   ];
   root.add(solid(parts));
-  const top = new Mesh(assemble([part(star(0.08, 0.034, 0.034), C("gold-hi"), { jitter: 0.05, seed: 20 })]), painted());
-  top.position.set(0, 0.5, 0);
-  root.add(top);
-  const cluster = new Group();
-  cluster.position.set(0, 0, 0);
-  const sparks: BufferGeometry[] = [];
-  const small: [number, number, number, string][] = [
-    [0, 0.33, 0.12, "cream"],
-    [1.3, 0.38, 0.1, "gold-hi"],
-    [2.5, 0.3, 0.13, "moon"],
-    [3.7, 0.41, 0.09, "cream"],
-    [5.0, 0.35, 0.115, "gold-hi"],
-  ];
-  small.forEach(([a, y, r, tint], i) => {
-    const p = new Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
-    sparks.push(part(star(0.024, 0.011, 0.012), C(tint), { at: p, rot: [0, -a + Math.PI / 2, 0], seed: 30 + i }));
-    sparks.push(part(strut(new Vector3(0, y - 0.03, 0), p, 0.0028, 4), C("gold-lo"), { seed: 40 + i }));
-  });
-  cluster.add(solid(sparks));
-  root.add(cluster);
+  const hand = new Group();
+  hand.position.set(0, 0.22, 0);
+  hand.add(solid(highFive()));
+  root.add(hand);
   const map = await digitTexture();
   const face = toon("#ffffff");
   face.map = map;
@@ -248,12 +254,14 @@ export async function odometer(): Promise<TrophyModel> {
   finish(root);
   return {
     root,
+    spark: clapRing,
     tick: (t) => {
       const k = Math.min(1, Math.max(0, (t - ROLL.at) / ROLL.time));
       const e = 1 + 2.70158 * (k - 1) ** 3 + 1.70158 * (k - 1) ** 2;
       drums.forEach((d, i) => (d.rotation.y = i ? show(9 + e) : show(e)));
-      top.rotation.y = spinOf(t, 0.9);
-      cluster.rotation.y = -spinOf(t, 0.5);
+      const slap = Math.exp(-Math.max(0, t - ROLL.at - ROLL.time) * 7) * (t > ROLL.at + ROLL.time ? 1 : 0);
+      hand.rotation.x = -0.35 * slap;
+      hand.rotation.z = 0.06 * Math.sin(t * 1.3);
     },
   };
 }
