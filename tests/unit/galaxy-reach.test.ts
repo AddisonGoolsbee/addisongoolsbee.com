@@ -12,7 +12,7 @@ import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { HONEY, ruskRoute } from "../../src/worlds/galaxy/planets/rusk";
 import { COURSE, ZONES, deck } from "../../src/worlds/galaxy/planets/gust";
 import { BREATH, breath } from "../../src/worlds/galaxy/planets/gust-wind";
-import { ARCS, BEAT, RING, TILES, ringAt, tileFill, tileOn } from "../../src/worlds/galaxy/planets/hoop";
+import { ARCS, BEAT, RING, TILES, ringAt, tileFill, tileOn, tileWarn } from "../../src/worlds/galaxy/planets/hoop";
 const MID = (RING.inside + RING.outside) / 2;
 import { toward } from "../../src/worlds/galaxy/kit/place";
 import { CUBE, HOOP, RUSK } from "../../src/worlds/galaxy/layout";
@@ -618,6 +618,45 @@ describe("hoop", () => {
       run(s, 0.3);
       expect(s.runtime.dying).toBe(false);
     }
+  });
+
+  it("warns before a tile fades in reduced motion with a steady look unlike solid or filling, and keeps the flicker in full motion", () => {
+    const t0 = TILES[0];
+    const at = ringAt(t0.angle, t0.r).at;
+    const phase = (t: number) => (tileWarn(t0.group, t) ? "warn" : tileOn(t0.group, t) ? "steady" : tileFill(t0.group, t) !== null ? "fill" : "gone");
+    const looks = (reduced: boolean) => {
+      const s = setup(reduced);
+      start(s, "hoop", ringAt(0.5, MID));
+      s.scene.updateMatrixWorld(true);
+      const parts: Mesh[] = [];
+      s.scene.traverse((o) => {
+        if (o instanceof Mesh && !(o.parent instanceof Mesh) && o.getWorldPosition(new Vector3()).distanceTo(at) < 0.3) parts.push(o);
+      });
+      const look = () =>
+        parts
+          .filter((m) => m.visible)
+          .map((m) => `${(m.material as MeshBasicMaterial).color.getHex()}:${(m.material as MeshBasicMaterial).opacity}`)
+          .sort()
+          .join(",");
+      const seen: Record<string, Set<string>> = { steady: new Set(), warn: new Set(), fill: new Set(), gone: new Set() };
+      for (let i = 0; i < 60 * BEAT.period * 2; i++) {
+        tick(s);
+        s.runtime.frame(1 / 60, new Vector3());
+        const t = s.runtime.t;
+        if (phase(t - 1 / 60) === phase(t) && phase(t + 1 / 60) === phase(t)) seen[phase(t)].add(look());
+      }
+      return seen;
+    };
+    const calm = looks(true);
+    expect(calm.steady.size).toBe(1);
+    expect(calm.warn.size, "one steady warning look, no motion").toBe(1);
+    const [warn] = [...calm.warn];
+    expect(warn).not.toBe([...calm.steady][0]);
+    expect(warn).not.toBe("");
+    expect(calm.fill.has(warn), "the warning isn't the filling look").toBe(false);
+    const full = looks(false);
+    const [steady] = [...full.steady];
+    expect([...full.warn].sort()).toEqual(["", steady].sort());
   });
 
   it("hops the beat tiles in time to the far landing", () => {
