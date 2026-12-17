@@ -569,6 +569,35 @@ describe("Divot's putt line", () => {
     expect(c.feet.distanceTo(discLanding().at)).toBeLessThan(0.6);
   });
 
+  it("keeps the gated cup's gold at a held aim from the tee on a device that takes 0.08 ms a solver step", () => {
+    const step = World.prototype.fixedStep;
+    let now = 0;
+    clock.now = () => now;
+    World.prototype.fixedStep = function (this: World) {
+      now += 0.08;
+      return step.call(this);
+    };
+    try {
+      for (const a of [-6, -3, 0, 3]) {
+        const s = setup();
+        const up = s.ball.position.clone().sub(DIVOT.center).normalize();
+        const toCup = cupSpot(1).at.sub(s.ball.position).projectOnPlane(up).normalize();
+        aim(s, s.ball.position.clone().add(rotateDir(toCup, up, (a * Math.PI) / 180)));
+        const cycle = Math.round(GATE.period * 60);
+        s.tick({}, cycle + 22);
+        let gold = 0;
+        for (let k = 0; k < 2 * cycle; k++) {
+          s.tick();
+          if (s.status().divotLine === "cup1") gold++;
+        }
+        expect(gold / (2 * cycle), `aim ${a} deg`).toBeGreaterThan(0.28);
+      }
+    } finally {
+      World.prototype.fixedStep = step;
+      clock.now = () => 0;
+    }
+  });
+
   it("keeps each frame's line solve inside its step budget and averages a small share of it while you sweep the aim or hold it on the gated cup", () => {
     const sweep = setup();
     const start = sweep.character.yaw;

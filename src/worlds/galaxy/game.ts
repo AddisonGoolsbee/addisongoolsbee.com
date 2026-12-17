@@ -29,6 +29,7 @@ export const PLAYER = { speed: 5.6, sprint: 1.5, jump: 7.8, air: 0.42 };
 const LAND_TIME = 1.8;
 const BLEND = 1.2;
 const PITCH: [number, number] = [-1.2, 1.0];
+const LANDED = -0.25;
 const SPECK = 4;
 const SPECK_WINDOWED = 8;
 // Flight seconds left when the arrival line fades, so it is gone before the landing sweeps the lighthouse across the screen.
@@ -505,6 +506,8 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       runtime.clearCheckpoints();
       runtime.resetPlanet(planet);
       runtime.land(runtime.spotOf(planet));
+      look.pitchRange = [...PITCH];
+      look.set(0, LANDED);
       throwAim.reset();
       place(1 / 60, true);
       hud?.started();
@@ -548,7 +551,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       else if (here && runtime.planets.has(here)) {
         runtime.last = here;
         runtime.land(runtime.spotOf(here));
-        look.set(0, -0.25);
+        look.set(0, LANDED);
         mode = "play";
       } else arriveFromMoon();
     }
