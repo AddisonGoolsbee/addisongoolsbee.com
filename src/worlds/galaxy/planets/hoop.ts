@@ -113,6 +113,7 @@ interface Tile {
   solid: Mesh;
   ghost: Mesh;
   fill: Mesh;
+  shade: Mesh;
   group: number;
   on: boolean;
   at: Vector3;
@@ -123,7 +124,10 @@ function tiles(b: Builder) {
   const geo = faceted(new BoxGeometry(BEAT.tile, RING.thick, BEAT.tile));
   const ghostMat = new MeshBasicMaterial({ color: color("starlight"), transparent: true, opacity: 0.12, depthWrite: false });
   const fillMat = (["gold", "berry"] as const).map((c) => new MeshBasicMaterial({ color: color(c), transparent: true, opacity: 0.25, depthWrite: false }));
-  b.dispose(() => [ghostMat, ...fillMat].forEach((m) => m.dispose()));
+  const shadeMat = new MeshBasicMaterial({ color: color("ink"), transparent: true, opacity: 0.45, depthWrite: false });
+  const shadeGeo = geo.clone().scale(1.02, 1.04, 1.02);
+  b.dispose(() => [ghostMat, shadeMat, ...fillMat].forEach((m) => m.dispose()));
+  b.dispose(() => shadeGeo.dispose());
   const list: Tile[] = TILES.map(({ angle, r, group }) => {
     const out = radial(angle);
     const at = HOOP.center.clone().addScaledVector(out, r);
@@ -132,12 +136,13 @@ function tiles(b: Builder) {
     const solid = withOutline(new Mesh(paint(geo.clone(), group ? "berry" : "gold", 0.06, (c) => (Math.abs(c.y) > T - 0.01 && (Math.abs(c.x) > BEAT.tile * 0.36 || Math.abs(c.z) > BEAT.tile * 0.36) ? color("cream") : null)), b.kit.lit));
     const ghost = new Mesh(geo, ghostMat);
     const fill = new Mesh(geo, fillMat[group]);
-    for (const m of [solid, ghost, fill]) {
+    const shade = new Mesh(shadeGeo, shadeMat);
+    for (const m of [solid, ghost, fill, shade]) {
       m.position.copy(at);
       m.quaternion.copy(q);
     }
-    b.add(solid, ghost, fill);
-    return { body, solid, ghost, fill, group, on: true, at, out };
+    b.add(solid, ghost, fill, shade);
+    return { body, solid, ghost, fill, shade, group, on: true, at, out };
   });
   let now = 0;
   b.step(({ t }) => {
@@ -152,8 +157,10 @@ function tiles(b: Builder) {
   });
   b.frame((_dt, t) => {
     for (const tile of list) {
-      const flicker = tileWarn(tile.group, now) && Math.sin(t * 40) > 0;
+      const warn = tileWarn(tile.group, now);
+      const flicker = warn && Math.sin(t * 40) > 0;
       tile.solid.visible = tile.on && !(flicker && !b.reduced);
+      tile.shade.visible = tile.on && warn && b.reduced;
       const fill = tile.on ? null : tileFill(tile.group, now);
       tile.ghost.visible = !tile.on && fill === null;
       tile.fill.visible = fill !== null;
