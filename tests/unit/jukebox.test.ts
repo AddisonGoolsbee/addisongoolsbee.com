@@ -31,21 +31,32 @@ describe("jukebox songs", () => {
     setMuted(false);
   });
 
-  it("starts a new visitor on seven songs, the plant's own song and two recordings among them, and nothing new", () => {
+  it("starts a new visitor on three songs, the plant's own song and a recording among them, and nothing new", () => {
     expect(ids()).toEqual(STARTERS);
-    expect(STARTERS).toEqual(["comet-hop", "five-moons", "saucer-lounge", "soft-landing", "the-plant", "clair-de-lune", "moonlight-sonata"]);
+    expect(STARTERS).toEqual(["comet-hop", "the-plant", "clair-de-lune"]);
     expect(jukebox.song("the-plant").title).toBe("Plant Song");
     expect(jukebox.fresh()).toEqual([]);
   });
 
   it("hides every other first-day song behind its own find", () => {
-    const hidden = ["moonlight-sonata", "nocturne-op9-2", "gymnopedie-1", "prelude-in-c", "raindrop-prelude", "low-orbit", "night-shift", "out-of-phase", "two-satellites", "tin-parade"].filter((id) => !STARTERS.includes(id));
+    const hidden = ["nocturne-op9-2", "gymnopedie-1", "prelude-in-c", "raindrop-prelude", "low-orbit", "night-shift", "out-of-phase", "two-satellites", "tin-parade"].filter((id) => !STARTERS.includes(id));
     const finds = hidden.map((id) => jukebox.song(id).find);
     expect(finds).toEqual(["home-collapse", "moon-over-the-horizon", "token", "garden-roof", "moon-orbit-tag", "home-backstage", "projects-outside", "satellite", "party:encore"]);
     expect(new Set(finds).size).toBe(finds.length);
     pocket.unlock("satellite");
     expect(ids()).toEqual([...STARTERS, "two-satellites"]);
     expect(jukebox.fresh()).toEqual(["two-satellites"]);
+  });
+
+  it("holds four prizes back for secrets to come: no new visitor gets one, nothing hands one out, and anyone who had one keeps it", () => {
+    const prizes = jukebox.SONGS.filter((s) => s.prize);
+    expect(prizes.map((s) => s.id)).toEqual(["five-moons", "saucer-lounge", "soft-landing", "moonlight-sonata"]);
+    for (const s of prizes) expect([s.start, s.find]).toEqual([undefined, undefined]);
+    expect(ids().filter((id) => jukebox.song(id).prize)).toEqual([]);
+    expect(() => jukebox.addSong("five-moons")).toThrow(/five-moons is a prize/);
+    expect(ids()).toEqual(STARTERS);
+    const had = ["comet-hop", "five-moons", "saucer-lounge", "soft-landing", "the-plant", "clair-de-lune", "moonlight-sonata"];
+    expect(jukebox.parseJukebox(JSON.stringify({ v: 2, songs: had, fresh: ["five-moons"] }))).toEqual({ songs: had, fresh: ["five-moons"] });
   });
 
   it("gives Sprout and Hothouse together for Green Thumb", () => {
