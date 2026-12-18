@@ -43,7 +43,6 @@ export interface HouseState {
   claps: number;
   ripples: number;
   fallen: number;
-  photos: number;
   swing: number;
   water: number;
 }
@@ -242,7 +241,6 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
     d.claps = String(calm.claps);
     d.ripples = String(calm.ripples.length);
     d.fallen = String(garden.fallen);
-    d.photos = String(evidence?.photos ?? 0);
     d.calm = calm.calm ? "1" : "0";
     d.visit = visitState();
     d.heard = String(myHighFives());
@@ -303,7 +301,6 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
       claps: calm.claps,
       ripples: calm.ripples.length,
       fallen: garden.fallen,
-      photos: evidence?.photos ?? 0,
       swing: chimes?.swing ?? 0,
       water: Math.abs(surface(calm.ripples, POND.x, POND.z, time, calm.level)),
     }),
