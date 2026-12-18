@@ -171,7 +171,6 @@ test("after the postcard the moon house is empty and walled in at the back, with
   const root = page.getByTestId("neighbor-house");
   await page.waitForFunction(() => !!(window as any).__house, null, { timeout: 30_000 });
   await expect(root).toHaveAttribute("data-house", "empty");
-  await expect(root).toHaveAttribute("data-photos", "0");
   await page.mouse.click(...centre(page));
   await page.evaluate(() => {
     (window as any).__house.stand(0, 0, -5.6);
@@ -183,5 +182,4 @@ test("after the postcard the moon house is empty and walled in at the back, with
   await page.keyboard.up("KeyW");
   await expect(page).toHaveURL(/\/neighbor$/);
   expect((await page.evaluate(() => (window as any).__house.feet()))[2]).toBeGreaterThan(-6.9);
-  expect(await page.evaluate(() => (window as any).__realm.stats().ready)).not.toContain("hush");
 });

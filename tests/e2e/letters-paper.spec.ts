@@ -107,6 +107,7 @@ for (const [w, h] of SIZES) {
     await page.goto("/");
     await page.waitForFunction(() => !!(window as any).__pocket);
     await page.evaluate((ids) => ids.forEach((id) => (window as any).__pocket.give(id)), [...Object.values(LETTERS), POSTCARD]);
+    await expect(page.getByTestId("pocket")).toHaveCount(1);
     const rows: Record<string, Fit> = {};
     for (const [letter, id] of Object.entries(LETTERS)) {
       await hold(page, null);
@@ -146,6 +147,7 @@ test("tapping outside folds a letter away and it opens again from the pocket", a
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__pocket);
   await page.evaluate((id) => (window as any).__pocket.give(id), LETTERS.complaint);
+  await expect(page.getByTestId("pocket")).toHaveCount(1);
   await hold(page, LETTERS.complaint);
   const view = page.getByTestId("neighbor-letter");
   await expect(view).toHaveAttribute("data-phase", "open");

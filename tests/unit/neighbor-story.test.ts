@@ -5,7 +5,6 @@ import { LETTERS, MITTENS, POSTCARD, RUNGS } from "../../src/features/neighbor/i
 import { LETTER_TEXT, plainText } from "../../src/features/neighbor/letters";
 import { createStory, nextMail, parseStory, STORY_KEY, talkFor, type Facts } from "../../src/features/neighbor/story";
 import { POSTCARD_TEXT } from "../../src/features/neighbor/postcard";
-import { GREETING, TIRED } from "../../src/features/neighbor/far/lines";
 import { frameOf } from "../../src/engine/portals";
 import { doorFrame } from "../../src/worlds/moon/neighborBase";
 
@@ -134,14 +133,10 @@ describe("neighbor moves out", () => {
     expect(story.stage()).toBe("moved");
   });
 
-  it("says it on the card and sounds tired, not angry", () => {
+  it("says it on the card", () => {
     expect(POSTCARD_TEXT.message).toBe("I MOVED. DON'T.");
     expect(POSTCARD_TEXT.door).toBe("Left the door open. Still don't.");
     expect(POSTCARD_TEXT.name).toBe("Postcard");
-    const all = [...GREETING, ...TIRED.flat()];
-    expect(all.map((l) => l.text)).toContain("Light years. LIGHT YEARS.");
-    expect(all.every((l) => l.mood !== "loud" && l.mood !== "cross")).toBe(true);
-    expect(all.some((l) => /high.?five/i.test(l.text))).toBe(false);
   });
 
 });

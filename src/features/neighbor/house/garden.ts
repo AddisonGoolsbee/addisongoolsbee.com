@@ -22,10 +22,10 @@ function swaying(g: BufferGeometry, base: number, height: number, amount = 1) {
   return g;
 }
 
-export const swayUniforms = () => ({ uTime: { value: 0 }, uShake: { value: 0 } });
+const swayUniforms = () => ({ uTime: { value: 0 }, uShake: { value: 0 } });
 type Sway = ReturnType<typeof swayUniforms>;
 
-export function swayMaterial(u: Sway) {
+function swayMaterial(u: Sway) {
   const m: MeshToonMaterial = toon("#ffffff", { vertexColors: true });
   m.side = DoubleSide;
   m.onBeforeCompile = (shader) => {
@@ -66,7 +66,7 @@ function tree() {
   return { trunk: assemble(trunk), foliage: assemble(foliage) };
 }
 
-export function fern(at: Vector3, seed: number, fronds = 7, size = 0.7) {
+function fern(at: Vector3, seed: number, fronds = 7, size = 0.7) {
   const parts: BufferGeometry[] = [];
   for (let i = 0; i < fronds; i++) {
     const a = (i / fronds) * Math.PI * 2 + seed;

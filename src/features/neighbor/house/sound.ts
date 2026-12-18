@@ -2,11 +2,10 @@ import type { Vector3 } from "three";
 import type { createWorldAudio } from "../../../engine/audio";
 import { createSynth } from "../../../engine/rig/synth";
 
-export function createHouseSound(audio: ReturnType<typeof createWorldAudio>, o: { air?: boolean } = {}) {
+export function createHouseSound(audio: ReturnType<typeof createWorldAudio>) {
   const synth = createSynth(audio, 0.5);
   const low = synth.drone(65.41, "sine");
   const fifth = synth.drone(98, "sine");
-  const air = o.air === false ? null : synth.drone(520, "noise", 0.6);
   let on = false;
   let lastTsk = -1;
 
@@ -14,22 +13,17 @@ export function createHouseSound(audio: ReturnType<typeof createWorldAudio>, o: 
     set(active: boolean) {
       on = active;
       synth.setMuted(!active);
-      if (!active) [low, fifth, air].forEach((d) => d?.set(0));
+      if (!active) [low, fifth].forEach((d) => d.set(0));
     },
     frame(now: number, level: number) {
       if (!on) return;
       const swell = 0.5 + 0.5 * Math.sin(now * 0.21);
       low.set(0.047 + 0.016 * swell);
       fifth.set(0.019 + 0.013 * (1 - swell), 98 + level * 6);
-      air?.set(0.019 + level * 0.032, 520 + level * 500);
     },
     chime(freq: number, gain: number, at: Vector3) {
       synth.tone(freq, { dur: 2.8, gain, attack: 0.004, from: at });
       synth.tone(freq * 2.76, { dur: 1.1, gain: gain * 0.28, attack: 0.002, from: at });
-    },
-    drip(at: Vector3) {
-      synth.tone(1480, { dur: 0.16, gain: 0.13, to: 1180, from: at });
-      synth.tone(2960, { dur: 0.06, gain: 0.037, from: at, at: 0.01 });
     },
     plop(at: Vector3, size: number) {
       synth.tone(520 - size * 200, { dur: 0.2, gain: 0.08 + size * 0.08, to: 260, from: at });
