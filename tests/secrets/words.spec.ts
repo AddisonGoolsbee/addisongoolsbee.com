@@ -178,7 +178,7 @@ test.describe("the raw site", () => {
     await expect(nameEl(page)).not.toHaveText("Speed Clapper");
     await say(page, word("speed-clapper"));
     await expect(nameEl(page)).toHaveText("Speed Clapper");
-    await expect(page.getByTestId("blurb-start")).toContainText("I clap 19.5 times a second");
+    await expect(page.getByTestId("blurb-start")).toContainText("My record is 1175 claps in one minute");
   });
 
   test("a first timer who never opened the secrets page still hears about the new way in", async ({ page }) => {
