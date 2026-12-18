@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { nameEl, openHome, portraits, waitForEntrance } from "../support/site";
-import { RECORD_VIDEO_URL } from "../../src/features/speedclap/constants";
+import { RECORD_HOLDER_URL, RECORD_VIDEO_URL } from "../../src/features/speedclap/constants";
 
 const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
 const clock = (page: Page) => page.getByTestId("clap-clock");
@@ -21,8 +21,13 @@ const clapper = (page: Page) => from(page, 1600, ["high-five-25", "high-five-100
 test("at sixteen hundred the card belongs to the Speed Clapper", async ({ page }) => {
   await clapper(page);
   await openHome(page, "/", "Speed Clapper");
-  await expect(page.getByTestId("blurb-start")).toContainText("I clap 19.5 times a second");
-  await expect(page.getByTestId("speed-clap").getByRole("link", { name: "the video" })).toHaveAttribute("href", RECORD_VIDEO_URL);
+  const story = page.getByTestId("blurb-start");
+  await expect(story).toContainText("My record is 1175 claps in one minute, you can see the video here.");
+  await expect(story.locator("p")).toHaveCount(3);
+  await expect(story.getByRole("link", { name: "here" })).toHaveAttribute("href", RECORD_VIDEO_URL);
+  await expect(story.getByRole("link", { name: "Dalton Meyer" })).toHaveAttribute("href", RECORD_HOLDER_URL);
+  await expect(story.getByRole("link", { name: "Dalton Meyer" })).toHaveAttribute("target", "_blank");
+  await expect(page.getByTestId("speed-clap").getByRole("heading", { name: "How to speed clap" })).toBeVisible();
   await expect(page.getByTestId("quad-clap")).toBeVisible();
   await expect(page.getByText("When I'm not coding")).toHaveCount(0);
   await expect(portraits(page).first()).toHaveAttribute("src", "/images/profile.webp");

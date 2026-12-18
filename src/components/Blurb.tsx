@@ -21,7 +21,7 @@ import { bold, italic, undone } from "../secrets/spots/shortcuts";
 import SecretsPage from "../secrets/spots/SecretsPage";
 import { cardSpan } from "../features/space/layout";
 import SpeedClapPanel from "../features/speedclap/SpeedClapPanel";
-import { SPEED_CLAPPER } from "../features/speedclap/constants";
+import { SPEED_CLAPPER, SPEED_CLAPPER_STORY, type Run } from "../features/speedclap/constants";
 
 const isRainbowName = () => look().nameStyles.includes("rainbow");
 const someoneElse = () => look().persona.id !== "default" && !!look().persona.blurb && look().persona.name !== "Addison Goolsbee";
@@ -31,6 +31,36 @@ type Props = {
 };
 
 export const GREETING = "Howdy!";
+
+const greeted = (text: string) =>
+  text.startsWith(GREETING) ? (
+    <>
+      <span data-greeting>{GREETING}</span>
+      {text.slice(GREETING.length)}
+    </>
+  ) : (
+    text
+  );
+
+const Story = (props: { story: Run[][]; shown: number; class: string; classList: Record<string, boolean> }) => {
+  const starts = props.story.map((_, i) => props.story.slice(0, i).reduce((n, p) => n + p.reduce((m, r) => m + r.text.length, 0) + 1, 0));
+  const cut = (runs: Run[], room: number) => {
+    let left = room;
+    return runs.flatMap((r) => {
+      const text = r.text.slice(0, Math.max(0, left));
+      left -= r.text.length;
+      if (!text) return [];
+      return [r.href ? <a href={r.href} class="link" target="_blank">{text}</a> : greeted(text)];
+    });
+  };
+  return (
+    <div data-testid="blurb-start" class={props.class} classList={props.classList}>
+      {props.story.map((runs, i) => (
+        <p class="mb-4">{cut(runs, props.shown - starts[i])}</p>
+      ))}
+    </div>
+  );
+};
 
 export const defaultBlurbStart =
   "Howdy! I'm an Amazon software engineer living in Seattle with a love for building stuff. I've made web apps, video games, physical gadgets, five gallon water jug 'art installations', and more.";
@@ -192,16 +222,23 @@ const Blurb: Component<Props> = (props) => {
         </p>
         <NameIs />
         <div class="h-[2px] rounded-full bg-ink/10 w-full mt-3 mb-4 sm:mt-4 sm:mb-5"></div>
-        <p data-testid="blurb-start" class="mb-4 rounded-md" classList={{ "animate-pop-blurb": popped(), ...below() }}>
-          {blurbStart().startsWith(GREETING) ? (
-            <>
-              <span data-greeting>{GREETING}</span>
-              {blurbStart().slice(GREETING.length, Math.max(GREETING.length, blurbStart().length - undone()))}
-            </>
-          ) : (
-            blurbStart().slice(0, Math.max(0, blurbStart().length - undone()))
-          )}
-        </p>
+        <Show
+          when={look().persona.id === SPEED_CLAPPER}
+          fallback={
+            <p data-testid="blurb-start" class="mb-4 rounded-md" classList={{ "animate-pop-blurb": popped(), ...below() }}>
+              {blurbStart().startsWith(GREETING) ? (
+                <>
+                  <span data-greeting>{GREETING}</span>
+                  {blurbStart().slice(GREETING.length, Math.max(GREETING.length, blurbStart().length - undone()))}
+                </>
+              ) : (
+                blurbStart().slice(0, Math.max(0, blurbStart().length - undone()))
+              )}
+            </p>
+          }
+        >
+          <Story story={SPEED_CLAPPER_STORY} shown={blurbStart().length - undone()} class="rounded-md" classList={{ "animate-pop-blurb": popped(), ...below() }} />
+        </Show>
         <Show when={look().persona.id === SPEED_CLAPPER}>
           <SpeedClapPanel />
         </Show>
