@@ -94,7 +94,7 @@ describe("neighbor story", () => {
   it("the letters say it", () => {
     const complaint = plainText(LETTER_TEXT.complaint);
     expect(complaint).toContain("Dear neighbor,");
-    expect(complaint).toContain("I've been very upset with the sound you've been making. I can hear it all the way out here on the moon. I'M PISSED.");
+    expect(complaint).toContain("I noticed you have been making a lot of sound with those flabby hands of yours. And I mean a LOT of sound. I can hear it all the way out here on the moon. I'M PISSED.");
     expect(plainText(LETTER_TEXT.cease)).toContain("CEASE AND DESIST");
   });
 });

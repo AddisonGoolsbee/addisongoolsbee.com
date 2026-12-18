@@ -26,15 +26,14 @@ export const LETTER_TEXT: Record<Letter, LetterText> = {
     stamp: "MOON POST",
     blocks: [
       { kind: "p", text: "Dear neighbor," },
-      { kind: "p", text: "I've been very upset with the sound you've been making. I can hear it all the way out here on the moon. I'M PISSED." },
-      { kind: "p", text: "One hundred and two thousand four hundred claps. I counted. I didn't want to count. I had other hobbies. I used to, anyway." },
-      { kind: "p", text: "I moved up here for the quiet. There's no air on the moon. Sound isn't supposed to travel. Yours does. I don't know how you're doing it, and I want you to stop doing it." },
-      { kind: "p", text: "Every time you clap, my pond ripples. It's a still pond. That's the whole point of the pond. My wind chimes are chiming, and I specifically hung them where there's no wind." },
+      { kind: "p", text: "I noticed you have been making a lot of sound with those flabby hands of yours. And I mean a LOT of sound. I can hear it all the way out here on the moon. I'M PISSED." },
+      { kind: "p", text: "One hundred and two thousand four hundred claps. You didn't think, oh, I don't know, clapping ten thousand times was good enough?" },
+      { kind: "p", text: "I moved up here for the quiet. There's no air on the moon. Sound isn't supposed to travel. Lo and behold, I still hear your clapping. Stop it." },
+      { kind: "p", text: "Every time you clap, my pond ripples. My STILL POND. My wind chimes (which let me inform you, I only purchased because I liked how they looked) chime incessantly." },
       { kind: "p", text: "If this keeps up, I am prepared to:" },
-      { kind: "list", items: ["Write a second letter.", "Underline things in it.", "Tell the other neighbors. There are no other neighbors. I will find some."] },
+      { kind: "list", items: ["Get very angry", "Write a second letter", "Inform the authorities"] },
       { kind: "p", text: "Keep it down." },
-      { kind: "sign", lines: ["Your neighbor,", "the moon"] },
-      { kind: "ps", text: "P.S. I know it's you. I have photos." },
+      { kind: "sign", lines: ["Your neighbor,", "Moon Man"] },
     ],
   },
   cease: {
@@ -44,16 +43,14 @@ export const LETTER_TEXT: Record<Letter, LetterText> = {
     stamp: "URGENT",
     blocks: [
       { kind: "title", text: "CEASE AND DESIST" },
-      { kind: "meta", lines: ["From: Your neighbor, the moon", "To: You, down there, the loud one", "Re: 409,600 claps, and counting, unfortunately"] },
       { kind: "p", text: "Dear neighbor," },
-      { kind: "p", text: "I wrote you one perfectly polite letter. You answered by clapping three hundred thousand more times. I'm choosing to read that as a reply." },
-      { kind: "p", text: "Sound can't travel through a vacuum. Yours does. My pond has waves now. Small waves. Waves nonetheless." },
-      { kind: "p", text: "So this is official. Stop clapping. All of it: high fives, low fives, applause, slow claps, golf claps, and that thing where you clap once, really loud, at the end of something." },
-      { kind: "p", text: "And don't start again the moment you think I've stopped listening. I haven't stopped listening. I have never once stopped listening." },
-      { kind: "p", text: "Failure to comply will result in consequences, to be decided by me, in a mood." },
+      { kind: "p", text: "This is not funny. STOP YOUR CLAPPING." },
+      { kind: "p", text: "At first, I thought maybe this is a misunderstanding. I sent a nice letter. I agonized over it. Surely, I thought. How naive." },
+      { kind: "p", text: "Then, I thought, maybe this fleshy human will tire itself out. How naive. Four hundred thousand claps? Are you out of your mind?" },
+      { kind: "p", text: "Next I wrote to the authorities. They laughed at me. Did you know that? They sent back 'LOL'. They said they 'did not have enough staff to police the moon'. Can you believe that?" },
+      { kind: "p", text: "I have no other choice, I must use my last resort." },
       { kind: "shout", text: "COME SEE ME IMMEDIATELY." },
-      { kind: "sign", lines: ["Signed,", "your neighbor"] },
-      { kind: "ps", text: "Notarized, also by me. I'm a notary now. I've had a lot of time." },
+      { kind: "sign", lines: ["Signed,", "your neighbor,", "Moon Man"] },
     ],
   },
   invite: {
@@ -63,7 +60,7 @@ export const LETTER_TEXT: Record<Letter, LetterText> = {
     stamp: "FAR POST",
     blocks: [
       { kind: "p", text: "Fine. Come over. Bring your hands. Not the mittens." },
-      { kind: "sign", lines: ["Your neighbor,", "very far away"] },
+      { kind: "sign", lines: ["Your neighbor,", "very far away", "M.M."] },
     ],
   },
   thanks: {
@@ -73,7 +70,7 @@ export const LETTER_TEXT: Record<Letter, LetterText> = {
     stamp: "BY HAND",
     blocks: [
       { kind: "p", text: "It was missing a clap. It was missing yours. Thank you." },
-      { kind: "sign", lines: ["Your neighbor,", "next door, more or less"] },
+      { kind: "sign", lines: ["Your neighbor,", "next door, more or less", "M.M."] },
     ],
   },
 };
