@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { openHome, secretMessage, typeSecret } from "../support/site";
+import { openHome, secretMessage, settled, typeSecret } from "../support/site";
 
 const LONG = "Another cookie has been stored. Somewhere you've looked before.";
 
@@ -178,7 +178,6 @@ test.describe("on touch screens", () => {
     ["/galaxy", "galaxy-world"],
   ])
     test(`the message sits clear above the touch controls at every phone and tablet size on ${path}`, async ({ page }) => {
-      test.setTimeout(150_000);
       const shots = process.env.TOUCH_SHOTS;
       await page.goto(path);
       await expect(page.getByTestId(world)).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
@@ -194,12 +193,9 @@ test.describe("on touch screens", () => {
             const tops = [...document.querySelectorAll("[data-testid=touch-controls] [data-testid^=touch-]")].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => r.top);
             return { message: Math.round(m.bottom), controls: Math.round(Math.min(...tops)) };
           });
-        let at = await measure();
-        for (let last = ""; JSON.stringify(at) !== last; ) {
-          last = JSON.stringify(at);
-          await page.waitForTimeout(300);
-          at = await measure();
-        }
+        await settled(page, "[data-testid=message] .message");
+        await settled(page, "[data-testid=touch-controls]");
+        const at = await measure();
         if (shots) await page.screenshot({ path: `${shots}/${path.slice(1)}-${w}x${h}.png` });
         rows.push({ size: `${w}x${h}`, ...at, gap: at.controls - at.message });
       }

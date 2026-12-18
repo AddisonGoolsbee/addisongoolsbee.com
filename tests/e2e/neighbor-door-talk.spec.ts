@@ -1,6 +1,7 @@
 import { test, expect } from "../support/fixtures";
 import type { Page } from "@playwright/test";
 import { WELCOME } from "../../src/features/neighbor/dialogue";
+import { pageTime } from "../support/site";
 
 type Point = [number, number, number];
 type W = Record<string, any>;
@@ -18,7 +19,6 @@ const shot = (page: Page, name: string) => (SHOTS ? page.screenshot({ path: `${S
 test.use({ viewport: { width: 1440, height: 900 }, lite: !SHOTS });
 
 test("once the door opens, his welcome stays at the intercom you're standing at, waits while you look away, and moves over his head when you can see him", async ({ page }) => {
-  test.setTimeout(120_000);
   await page.addInitScript(() => {
     if (localStorage.getItem("pocket") !== null) return;
     const ids = ["neighbor-noise-complaint", "neighbor-cease-and-desist"];
@@ -47,10 +47,10 @@ test("once the door opens, his welcome stays at the intercom you're standing at,
   await expect(world(page)).toHaveAttribute("data-neighbor-talk", "cease", { timeout: 5_000 });
   await expect.poll(async () => (await bubble(page, "neighbor-talk")).shown).toBe(true);
   const box = (await bubble(page, "neighbor-talk")).at;
-  for (let i = 0; i < 30 && (await door(page)).talk; i++) {
+  await expect.poll(async () => {
     await page.evaluate(() => (window as W).__moon.neighbor().skip());
-    await page.waitForTimeout(40);
-  }
+    return (await door(page)).talk;
+  }, { intervals: [40], timeout: 10_000 }).toBeFalsy();
   await expect(world(page)).toHaveAttribute("data-neighbor-door", "open", { timeout: 5_000 });
 
   await expect.poll(async () => (await bubble(page, "house-talk")).shown, { timeout: 10_000 }).toBe(true);
@@ -62,7 +62,7 @@ test("once the door opens, his welcome stays at the intercom you're standing at,
   await page.evaluate((p) => (window as W).__moon.face(p), behind);
   await expect.poll(async () => (await bubble(page, "house-talk")).shown).toBe(false);
   const held = (await bubble(page, "house-talk")).text;
-  await page.waitForTimeout(2_500);
+  await pageTime(page, 2_500);
   expect((await bubble(page, "house-talk")).text).toBe(held);
 
   await page.evaluate((p) => (window as W).__moon.face(p), d.intercom);
