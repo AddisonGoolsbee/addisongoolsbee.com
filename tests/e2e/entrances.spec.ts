@@ -77,7 +77,7 @@ test("the pouch and jukebox slide up from the bottom like the nav slides down", 
   expect(rest.y + rest.height).toBeCloseTo(900 - 10, 0);
 });
 
-test("the pouch slides up the same way when the first find lands mid-visit", async ({ page }) => {
+test("the pouch slides up the same way when the first find lands mid-visit", { tag: "@realtime" }, async ({ page }) => {
   await page.goto("/pocket-test");
   await page.evaluate(() => localStorage.removeItem("pocket"));
   await page.goto("/pocket-test");

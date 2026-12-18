@@ -53,8 +53,18 @@ test("the moon hint says plainly what to do, and words that leave the card alone
   await navButton(page, "secrets").click();
   await expect(blurb(page)).toContainText("Type the name of the thing above my head, then give it a few clicks.");
   for (const word of ["bicycle man", "moon"]) {
+    await page.evaluate(() => {
+      const w = window as unknown as { __pulsed?: boolean };
+      w.__pulsed = false;
+      const seen = new MutationObserver(() => {
+        if (!document.querySelector("[data-testid=secret-unlock-pulse]")) return;
+        w.__pulsed = true;
+        seen.disconnect();
+      });
+      seen.observe(document.body, { childList: true, subtree: true });
+    });
     await typeSecret(page, word);
-    await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
+    await page.waitForFunction(() => (window as unknown as { __pulsed?: boolean }).__pulsed);
     await expect(page.getByTestId("secret-typing-text")).toHaveCount(0, { timeout: 3_000 });
     await expect(blurb(page)).toContainText("Nice job finding this!");
   }
