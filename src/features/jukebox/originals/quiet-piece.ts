@@ -1,14 +1,14 @@
-import { noteTrack, type Note } from "../../jukebox/notes";
-import { NOTES } from "../house/chimes";
+import { NOTES } from "../../neighbor/house/chimes";
+import { noteTrack, type Note } from "../notes";
 
-export const BPM = 92;
-export const BEAT = 60 / BPM;
-export const STEP = BEAT / 4;
-export const BAR = BEAT * 4;
+const BPM = 92;
+const BEAT = 60 / BPM;
+const STEP = BEAT / 4;
+const BAR = BEAT * 4;
 
-export type Hit = { t: number } & ({ voice: "chime"; note: number; gain: number } | { voice: "drip" | "rattle" | "shh" | "clap" });
+type Hit = { t: number } & ({ voice: "chime"; note: number; gain: number } | { voice: "drip" | "rattle" | "shh" | "clap" });
 
-export interface Section {
+interface Section {
   length: number;
   claps: number[];
   band: Hit[];
@@ -68,7 +68,7 @@ function ending(): Section {
   return { length: 2 * BAR, claps: [4 * STEP], band };
 }
 
-export const SECTIONS: readonly Section[] = [
+const SECTIONS: readonly Section[] = [
   intro(),
   phrase(a(false), { rattle: false, swell: false }),
   phrase(a(true), { rattle: true, swell: true }),
@@ -79,46 +79,43 @@ export const SECTIONS: readonly Section[] = [
   ending(),
 ];
 
-export const PIECE_SECONDS = SECTIONS.reduce((s, x) => s + x.length, 0);
-
 const LEVEL = 0.59;
-export const SOFT = 0.58;
 
-export function notesOf(h: Hit, at: number, level = LEVEL): Note[] {
+function notesOf(h: Hit, at: number): Note[] {
   switch (h.voice) {
     case "chime": {
       const f = NOTES[h.note];
       return [
-        { t: at, freq: f, dur: 2.8, gain: h.gain * level, type: "sine", attack: 0.004 },
-        { t: at, freq: f * 2.76, dur: 1.1, gain: h.gain * 0.28 * level, type: "sine", attack: 0.002 },
+        { t: at, freq: f, dur: 2.8, gain: h.gain * LEVEL, type: "sine", attack: 0.004 },
+        { t: at, freq: f * 2.76, dur: 1.1, gain: h.gain * 0.28 * LEVEL, type: "sine", attack: 0.002 },
       ];
     }
     case "drip":
       return [
-        { t: at, freq: 1480, to: 1180, dur: 0.16, gain: 0.13 * level, type: "sine" },
-        { t: at + 0.01, freq: 2960, dur: 0.06, gain: 0.037 * level, type: "sine" },
+        { t: at, freq: 1480, to: 1180, dur: 0.16, gain: 0.13 * LEVEL, type: "sine" },
+        { t: at + 0.01, freq: 2960, dur: 0.06, gain: 0.037 * LEVEL, type: "sine" },
       ];
     case "rattle":
       return [
-        { t: at, freq: 2350, dur: 0.05, gain: 0.178 * level, type: "triangle", attack: 0.002 },
-        { t: at + 0.06, freq: 2600, dur: 0.05, gain: 0.142 * level, type: "triangle", attack: 0.002 },
+        { t: at, freq: 2350, dur: 0.05, gain: 0.178 * LEVEL, type: "triangle", attack: 0.002 },
+        { t: at + 0.06, freq: 2600, dur: 0.05, gain: 0.142 * LEVEL, type: "triangle", attack: 0.002 },
       ];
     case "shh":
-      return [{ t: at, freq: 3800, to: 3000, dur: 0.7, gain: 0.425 * level, type: "noise", attack: 0.008 }];
+      return [{ t: at, freq: 3800, to: 3000, dur: 0.7, gain: 0.425 * LEVEL, type: "noise", attack: 0.008 }];
     case "clap":
       return [
-        { t: at, freq: 1300, dur: 0.08, gain: 0.5 * level, type: "noise", attack: 0.002 },
-        { t: at + 0.011, freq: 1900, dur: 0.05, gain: 0.3 * level, type: "noise", attack: 0.002 },
+        { t: at, freq: 1300, dur: 0.08, gain: 0.5 * LEVEL, type: "noise", attack: 0.002 },
+        { t: at + 0.011, freq: 1900, dur: 0.05, gain: 0.3 * LEVEL, type: "noise", attack: 0.002 },
       ];
   }
 }
 
-export function pieceNotes(level = LEVEL, claps = true): Note[] {
+export function pieceNotes(): Note[] {
   const notes: Note[] = [];
   let start = 0;
   for (const s of SECTIONS) {
-    for (const h of s.band) notes.push(...notesOf(h, start + h.t, level));
-    if (claps) for (const c of s.claps) notes.push(...notesOf({ t: c, voice: "clap" }, start + c, level));
+    for (const h of s.band) notes.push(...notesOf(h, start + h.t));
+    for (const c of s.claps) notes.push(...notesOf({ t: c, voice: "clap" }, start + c));
     start += s.length;
   }
   return notes;

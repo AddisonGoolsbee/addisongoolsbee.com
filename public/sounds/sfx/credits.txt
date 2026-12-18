@@ -8,8 +8,6 @@ wood-block.mp3    "Wood block hit" by thomasjaunism, https://freesound.org/s/218
 crowd-clap.mp3    "Small applause" by Breviceps, https://freesound.org/s/462362/
 applause.mp3      "Small applause" by Breviceps, https://freesound.org/s/462362/
 whoo.mp3          "Whoo.mp3" by OMAGOD, https://freesound.org/s/684664/
-hand-clap.mp3     "Clap 01" by steeltowngaming, https://freesound.org/s/537735/
-pat.mp3           impactSoft_medium_000 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
 breaker.mp3       "Circuit Breaker 1 SP.wav" by sribubba, https://freesound.org/s/130152/
 latch.mp3         metalLatch from "RPG Audio" by Kenney, https://kenney.nl/assets/rpg-audio
 creak.mp3         creak2 from "RPG Audio" by Kenney, https://kenney.nl/assets/rpg-audio

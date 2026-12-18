@@ -43,7 +43,7 @@ export const SONGS: readonly Song[] = [
   { id: "neon-drive", title: "Neon Drive", db: -3.4, load: () => tracks().then((m) => m.backbeat("neon-drive")) },
   { id: "midnight-protocol", title: "Midnight Protocol", db: -4.8, load: () => tracks().then((m) => m.backbeat("midnight-protocol")) },
   { id: "juggle-jig", title: "Juggle Jig", find: "juggle-25", db: 7.9, load: () => import("../juggle/song").then((m) => m.juggleJig) },
-  { id: "quiet-piece", title: "Quiet Piece for Claps", find: "neighbor-thank-you-note", load: () => import("../neighbor/concert/score").then((m) => m.quietPiece) },
+  { id: "quiet-piece", title: "Quiet Piece for Claps", find: "neighbor-thank-you-note", load: () => import("./originals/quiet-piece").then((m) => m.quietPiece) },
 ];
 
 export const JUKEBOX_STORE = "jukebox";

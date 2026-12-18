@@ -105,9 +105,6 @@ body {
   html[data-touch-hud] .message-dock {
     bottom: var(--touch-floor);
   }
-  html:has([data-concert-clap]) .message-dock {
-    bottom: max(var(--touch-floor, 0px), calc(var(--pocket-floor) + 72px));
-  }
   .message {
     @apply bg-black/50 backdrop-blur text-white font-display font-semibold text-2xl sm:text-4xl leading-[1.1] tracking-wide text-center rounded-lg whitespace-pre-wrap;
     max-width: 83.333vw;
