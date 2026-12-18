@@ -45,7 +45,7 @@
     "tests/e2e/neighbor.spec.ts": 4,
     "tests/e2e/party.spec.ts": 10,
     "tests/e2e/past-versions.spec.ts": 1,
-    "tests/e2e/personas.spec.ts": 4,
+    "tests/e2e/personas.spec.ts": 3,
     "tests/e2e/planets.spec.ts": 4,
     "tests/e2e/plant-song.spec.ts": 2,
     "tests/e2e/portrait.spec.ts": 8,

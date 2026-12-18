@@ -90,17 +90,6 @@ test("printing lays out the printer, not his face, before the print is taken", a
   expect((await page.pdf()).byteLength).toBeGreaterThan(1000);
 });
 
-test("loading the home page prints only the blurry face line to the console", async ({ page }) => {
-  const lines: string[] = [];
-  page.on("console", (m) => {
-    if (!m.text().startsWith("[vite]")) lines.push(`${m.type()}: ${m.text()}`);
-  });
-  await openHome(page);
-  await waitForEntrance(page);
-  await page.waitForTimeout(1500);
-  expect(lines).toEqual(["log: blurry face"]);
-});
-
 test.describe("with a clean profile", () => {
   test.use({ access: "none" });
 

@@ -333,7 +333,7 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
       [...document.querySelectorAll<HTMLElement>("a[href], button")]
         .filter((el) => {
           const r = el.getBoundingClientRect();
-          return r.width > 1 && r.height > 1 && r.bottom > 0 && r.top < innerHeight && getComputedStyle(el).visibility !== "hidden" && getComputedStyle(el).pointerEvents !== "none";
+          return r.width > 1 && r.height > 1 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && getComputedStyle(el).visibility !== "hidden" && getComputedStyle(el).pointerEvents !== "none";
         })
         .filter((el) => {
           const r = el.getBoundingClientRect();

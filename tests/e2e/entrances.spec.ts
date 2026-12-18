@@ -43,10 +43,10 @@ test("the Clappy Plant pops its pot up and grows to its height on load", async (
   expect(seen[0]).toEqual([0, "1"]);
   expect(seen.some(([h, e]) => e === "1" && h > 100 && h < 850)).toBe(true);
   const [px, py] = await page.evaluate(() => (window as any).__plant.point("pot"));
-  const corner = await page.evaluate(() => Math.round(innerWidth - document.querySelector("[data-testid=backstage-corner]")!.getBoundingClientRect().left));
-  expect(px).toBeCloseTo(1440 - potRight(corner, plantFit(1440, 900)), 6);
-  expect(Math.round(py)).toBeGreaterThan(900 - 32);
-  expect(Math.round(py)).toBeLessThanOrEqual(900 - 32 + 13);
+  const ground = await page.evaluate(() => Math.round(document.querySelector("[data-testid=backstage-corner]")!.getBoundingClientRect().top));
+  expect(px).toBeCloseTo(1440 - potRight(plantFit(1440, 900)), 6);
+  expect(Math.round(py)).toBeGreaterThan(ground - 32);
+  expect(Math.round(py)).toBeLessThanOrEqual(ground - 32 + 13);
 });
 
 test("the pouch and jukebox slide up from the bottom like the nav slides down", async ({ page }) => {
