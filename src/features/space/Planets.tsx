@@ -8,7 +8,7 @@ import { berryBeltMesh, berryLitMesh, berryMoonletMesh, berryPlanetMesh, CHASE, 
 import { knocks, unlocked } from "./destinations";
 import { FRAMES, layout, MOON } from "./layout";
 import { plantRoom } from "../plant/bounds";
-import Planet from "./Planet";
+import Planet, { planetCanvases } from "./Planet";
 import { mul, rotX, rotY, rotZ } from "./toy";
 
 const DIM = 0.2;
@@ -25,6 +25,8 @@ function rotation(yaw: number, pitch: number, roll: number) {
 const Planets: Component = () => {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [size, setSize] = createSignal({ w: window.innerWidth, h: window.innerHeight });
+  const canvases = planetCanvases();
+  onCleanup(canvases.dispose);
   const homes = createMemo(() => layout(size().w, size().h, partyModeActive(), sizeOf(look().filters), plantRoom()));
   onMount(() => {
     const onResize = () => setSize({ w: window.innerWidth, h: window.innerHeight });
@@ -42,6 +44,7 @@ const Planets: Component = () => {
       />
       <Show when={!partyModeActive() && !partyShowing()}>
         <Planet
+          canvases={canvases}
           testid="moon"
           destination="moon"
           layer="moon"
@@ -70,6 +73,7 @@ const Planets: Component = () => {
       </Show>
       <Show when={unlocked("ring")}>
         <Planet
+          canvases={canvases}
           testid="planet-ring"
           destination="ring"
           layer="planet"
@@ -94,6 +98,7 @@ const Planets: Component = () => {
       </Show>
       <Show when={unlocked("berry")}>
         <Planet
+          canvases={canvases}
           testid="planet-berry"
           destination="berry"
           layer="planet"

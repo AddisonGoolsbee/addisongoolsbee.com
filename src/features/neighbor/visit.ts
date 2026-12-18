@@ -45,10 +45,30 @@ export function createVisit(lines: readonly Line[], hooks: Omit<ChatHooks, "end"
 
 export type Visit = ReturnType<typeof createVisit>;
 
+type Spot = { x: number; y: number };
+
+export interface Intercom {
+  at: Vector3;
+  screen(): Spot | null;
+  glow(): void;
+}
+
 export interface Viewer {
   feet: Vector3;
-  screen(p: Vector3): { x: number; y: number } | null;
+  screen(p: Vector3): Spot | null;
   here(p: Vector3): Vector3;
+  intercom?: Intercom;
+}
+
+export type Heard = { at: Spot; voice(head: Vector3): Vector3 };
+
+export function heardAt(v: Viewer | null, above: Vector3): Heard | null {
+  if (!v) return null;
+  const over = v.screen(above);
+  if (over) return { at: over, voice: (h) => v.here(h) };
+  const box = v.intercom;
+  const at = box?.screen();
+  return box && at ? { at, voice: () => (box.glow(), box.at) } : null;
 }
 
 let outside: Viewer | null = null;

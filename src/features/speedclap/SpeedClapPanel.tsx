@@ -20,7 +20,7 @@ export default function SpeedClapPanel() {
         </div>
         <figure class="bg-moonlit-lo rounded-2xl px-3 pt-2 pb-1.5">
           <QuadClap class="block w-full max-w-[220px] mx-auto" />
-          <figcaption class="text-xs font-extrabold uppercase tracking-[0.08em] text-muted text-center mt-1">Four claps a swing · 1/10 speed</figcaption>
+          <figcaption class="text-xs font-extrabold uppercase tracking-[0.08em] text-muted text-center mt-1">1/10 speed</figcaption>
         </figure>
       </div>
     </div>

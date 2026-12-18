@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { dwell, WELCOME } from "../../src/features/neighbor/dialogue";
 import { dayKey, lastMonth, logClaps, parseDays, quietDays, DAYS_KEY } from "../../src/features/neighbor/days";
-import { createVisit, NEAR } from "../../src/features/neighbor/visit";
+import { Vector3 } from "three";
+import { createVisit, heardAt, NEAR, type Viewer } from "../../src/features/neighbor/visit";
 
 const store = () => {
   const m = new Map<string, string>();
@@ -91,5 +92,43 @@ describe("clap days", () => {
     expect(dayKey(new Date(2026, 0, 5))).toBe("2026-01-05");
     for (const raw of [null, "", "{", '{"v":2}', '{"v":1,"since":"x","days":{}}']) expect(parseDays(raw)).toBeNull();
     expect(parseDays('{"v":1,"since":"2026-12-01","days":{"2026-12-02":-1,"bad":3,"2026-12-03":2}}')).toEqual({ v: 1, since: "2026-12-01", days: { "2026-12-03": 2 } });
+  });
+});
+
+describe("where his talk reaches you", () => {
+  const head = new Vector3(0, 1.7, 5);
+  const viewer = (over: boolean, box: boolean) => {
+    const glows: number[] = [];
+    const v: Viewer = {
+      feet: new Vector3(),
+      here: (p) => p.clone().setX(p.x + 100),
+      screen: () => (over ? { x: 10, y: 20 } : null),
+      intercom: { at: new Vector3(9, 9, 9), screen: () => (box ? { x: 300, y: 400 } : null), glow: () => glows.push(1) },
+    };
+    return { v, glows };
+  };
+
+  it("is above his head whenever you can see him, in his own voice", () => {
+    const { v, glows } = viewer(true, true);
+    const h = heardAt(v, head)!;
+    expect(h.at).toEqual({ x: 10, y: 20 });
+    expect(h.voice(head).toArray()).toEqual([100, 1.7, 5]);
+    expect(glows).toEqual([]);
+  });
+
+  it("comes out of the intercom you're at while he's out of sight", () => {
+    const { v, glows } = viewer(false, true);
+    const h = heardAt(v, head)!;
+    expect(h.at).toEqual({ x: 300, y: 400 });
+    expect(h.voice(head).toArray()).toEqual([9, 9, 9]);
+    expect(glows).toEqual([1]);
+  });
+
+  it("reaches nowhere when you can see neither him nor the intercom, so nothing runs on unseen", () => {
+    expect(heardAt(viewer(false, false).v, head)).toBeNull();
+    expect(heardAt(null, head)).toBeNull();
+    const { v } = viewer(false, true);
+    delete v.intercom;
+    expect(heardAt(v, head)).toBeNull();
   });
 });

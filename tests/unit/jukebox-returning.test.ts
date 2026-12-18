@@ -8,7 +8,7 @@ vi.mock("../../src/secrets/look", () => ({ showMoves: () => {} }));
 installFakeAudio();
 
 const FIRST = 14;
-const NOW = 7;
+const NOW = 3;
 const load = async () => {
   vi.resetModules();
   return import("../../src/features/jukebox/songs");
@@ -19,7 +19,7 @@ const hadJukebox = () => localStorage.setItem("pocket", JSON.stringify({ v: 1, i
 describe("jukebox on first load", () => {
   beforeEach(() => localStorage.clear());
 
-  it("pins a new visitor to the seven starters, even after the jukebox arrives", async () => {
+  it("pins a new visitor to the three starters, even after the jukebox arrives", async () => {
     const first = await load();
     expect(first.songs()).toHaveLength(NOW);
     expect(saved()).toMatchObject({ v: 2, songs: first.songs().map((s) => s.id) });

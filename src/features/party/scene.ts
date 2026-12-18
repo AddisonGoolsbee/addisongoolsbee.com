@@ -52,8 +52,7 @@ import type { LookParams } from "./fromLook";
 import { createBanner, createFlakes, createGuests, createLogo, createSatellite, type PropContext } from "./props";
 
 export interface PartyOptions {
-  back: HTMLCanvasElement;
-  front: HTMLCanvasElement;
+  gpu: PartyGpu;
   plane: () => HTMLElement | null;
   reduced: boolean;
 }
@@ -157,16 +156,59 @@ const smooth = (x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-export function startParty(o: PartyOptions) {
-  const reduced = o.reduced;
-  const mobile = window.innerWidth < 640;
-  const renderers = [o.back, o.front].map((canvas, i) => {
+export function createPartyGpu(back: HTMLCanvasElement, front: HTMLCanvasElement) {
+  const renderers = [back, front].map((canvas, i) => {
     const r = new WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "high-performance" });
     r.outputColorSpace = SRGBColorSpace;
     r.setClearColor(0x000000, 0);
     r.clippingPlanes = [new Plane(new Vector3(0, 0, i === 0 ? -1 : 1), 0)];
     return r;
   });
+  const ink = new ShaderMaterial({
+    uniforms: { uWidth: { value: 0.018 }, uColor: { value: new Color(palette.ink) } },
+    vertexShader: OUTLINE_VERT,
+    fragmentShader: OUTLINE_FRAG,
+    side: 1,
+    clipping: true,
+  });
+  const pinned = new Set<object>();
+  return {
+    renderers,
+    // A ShaderMaterial's program key holds ids of its shader sources, which change once the last material using them is disposed.
+    ink,
+    // Programs outlive the materials of one party, so the next party and the mid-party props link nothing.
+    pin() {
+      for (const r of renderers)
+        for (const p of r.info.programs!)
+          if (!pinned.has(p)) {
+            pinned.add(p);
+            p.usedTimes++;
+          }
+    },
+    park() {
+      for (const r of renderers) {
+        r.clear();
+        r.renderLists.dispose();
+        r.domElement.style.opacity = "";
+      }
+    },
+    dispose() {
+      ink.dispose();
+      for (const r of renderers) {
+        r.dispose();
+        r.forceContextLoss();
+      }
+    },
+  };
+}
+
+export type PartyGpu = ReturnType<typeof createPartyGpu>;
+
+export function startParty(o: PartyOptions) {
+  const reduced = o.reduced;
+  const mobile = window.innerWidth < 640;
+  const renderers = o.gpu.renderers;
+  const canvases = renderers.map((r) => r.domElement);
   const scene = new Scene();
   const camera = new PerspectiveCamera(FOV, 1, 0.1, 200);
   const world = new World({ substeps: 1, iterations: 6 });
@@ -202,13 +244,7 @@ export function startParty(o: PartyOptions) {
   scene.add(hemi, sun);
   const skyColor = new Color(0.75, 0.8, 1);
 
-  const inkMaterial = new ShaderMaterial({
-    uniforms: { uWidth: { value: 0.018 }, uColor: { value: new Color(palette.ink) } },
-    vertexShader: OUTLINE_VERT,
-    fragmentShader: OUTLINE_FRAG,
-    side: 1,
-    clipping: true,
-  });
+  const inkMaterial = o.gpu.ink;
 
   const cap = reduced ? 48 : mobile ? 96 : 190;
   const groups = new Map<ShapeKind, { mesh: InstancedMesh; ink: InstancedMesh; geometry: BufferGeometry }>();
@@ -946,7 +982,10 @@ export function startParty(o: PartyOptions) {
     renderers.forEach((r, i) => {
       fill(i === 0 ? -1 : 1);
       r.render(scene, camera);
+      // After a render, so compile() sees the clipping plane; links the props that show up mid-party now.
+      if (frames === 0) r.compile(scene, camera);
     });
+    o.gpu.pin();
     for (const b of balls) b.flash *= 0.9;
   };
 
@@ -1058,7 +1097,7 @@ export function startParty(o: PartyOptions) {
     world.step(dt * (leftAt >= 0 ? 1 : timeScale * tempo));
     cameraFor(time);
     updatePlane();
-    if (leftAt >= 0) for (const c of [o.back, o.front]) c.style.opacity = String(1 - smooth((out() - 0.3) / 0.7));
+    if (leftAt >= 0) for (const c of canvases) c.style.opacity = String(1 - smooth((out() - 0.3) / 0.7));
     draw(dt);
     frames++;
     raf = requestAnimationFrame(loop);
@@ -1181,7 +1220,6 @@ export function startParty(o: PartyOptions) {
         mesh.dispose();
         ink.dispose();
       }
-      inkMaterial.dispose();
       tiles.geometry.dispose();
       (tiles.material as Material).dispose();
       tiles.dispose();
@@ -1194,10 +1232,7 @@ export function startParty(o: PartyOptions) {
       for (const p of [banner, guests, flakes, satellite, logo]) p.dispose();
       room.geometry.dispose();
       (room.material as Material).dispose();
-      for (const r of renderers) {
-        r.dispose();
-        r.forceContextLoss();
-      }
+      o.gpu.park();
     },
   };
 }

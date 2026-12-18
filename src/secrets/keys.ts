@@ -100,7 +100,6 @@ export const EDGE_ENDS: Record<EdgeId, { from: Place; to: Place }> = {
   "hall-door": { from: "trophies", to: "galaxy" },
   "hall-well": { from: "trophies", to: "projects" },
   "neighbor-door": { from: "moon", to: "neighbor" },
-  "neighbor-move": { from: "neighbor", to: "hush" },
 };
 
 const PLACE_KEY: Partial<Record<Place, Key>> = {

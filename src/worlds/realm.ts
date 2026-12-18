@@ -1,7 +1,7 @@
 import type { RealmConfig } from "../engine/realm";
 import { HATCH_SHAFT } from "../engine/props/hatchShaft";
 import { carryPocket } from "../pocket/hand";
-import { houseNear, moved } from "../features/neighbor/live";
+import { houseNear } from "../features/neighbor/live";
 import { HOUSE_OPENING } from "../features/neighbor/door";
 
 const OPENING = HATCH_SHAFT.radius + 0.05;
@@ -22,7 +22,6 @@ export const REALM_CONFIG: RealmConfig = {
     { edge: "station-undock", load: 75, unload: 90, sky: true, clear: "station" },
     { edge: "pod", load: 24, unload: 185 },
     { edge: "neighbor-door", load: 22, unload: 28, openings: { moon: HOUSE_OPENING, neighbor: HOUSE_OPENING }, open: houseNear },
-    { edge: "neighbor-move", load: 16, unload: 22, openings: { neighbor: HOUSE_OPENING, hush: HOUSE_OPENING }, open: moved },
   ],
   carry: carryPocket,
 };

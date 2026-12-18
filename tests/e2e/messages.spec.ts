@@ -164,3 +164,47 @@ test.describe("on a phone", () => {
     }
   });
 });
+
+const TOUCH_SIZES: [number, number][] = [
+  [360, 800], [375, 667], [390, 844], [412, 915], [430, 932], [667, 375], [844, 390], [932, 430],
+  [600, 960], [768, 1024], [820, 1180], [1024, 768], [1024, 1366], [1180, 820], [1366, 1024],
+];
+
+test.describe("on touch screens", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  for (const [path, world] of [
+    ["/moon", "moon-world"],
+    ["/galaxy", "galaxy-world"],
+  ])
+    test(`the message sits clear above the touch controls at every phone and tablet size on ${path}`, async ({ page }) => {
+      test.setTimeout(150_000);
+      const shots = process.env.TOUCH_SHOTS;
+      await page.goto(path);
+      await expect(page.getByTestId(world)).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+      await expect(page.getByTestId("touch-controls")).toHaveCSS("opacity", "1", { timeout: 30_000 });
+      await say(page, LONG);
+      await expect(secretMessage(page)).toHaveCSS("opacity", "1");
+      const rows: { size: string; message: number; controls: number; gap: number }[] = [];
+      for (const [w, h] of TOUCH_SIZES) {
+        await page.setViewportSize({ width: w, height: h });
+        const measure = () =>
+          page.evaluate(() => {
+            const m = document.querySelector("[data-testid=message] .message")!.getBoundingClientRect();
+            const tops = [...document.querySelectorAll("[data-testid=touch-controls] [data-testid^=touch-]")].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => r.top);
+            return { message: Math.round(m.bottom), controls: Math.round(Math.min(...tops)) };
+          });
+        let at = await measure();
+        for (let last = ""; JSON.stringify(at) !== last; ) {
+          last = JSON.stringify(at);
+          await page.waitForTimeout(300);
+          at = await measure();
+        }
+        if (shots) await page.screenshot({ path: `${shots}/${path.slice(1)}-${w}x${h}.png` });
+        rows.push({ size: `${w}x${h}`, ...at, gap: at.controls - at.message });
+      }
+      await test.info().attach(`${path.slice(1)}-touch-gaps`, { body: JSON.stringify(rows, null, 1), contentType: "application/json" });
+      console.log(`${path} message bottom vs top of the touch controls\n${rows.map((r) => `${r.size.padEnd(10)} message ${r.message} controls ${r.controls} gap ${r.gap}`).join("\n")}`);
+      for (const r of rows) expect.soft(r.gap, `message clear of the touch controls at ${r.size}`).toBeGreaterThanOrEqual(8);
+    });
+});

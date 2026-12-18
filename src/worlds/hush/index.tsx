@@ -39,7 +39,7 @@ const Hush: Component = () => {
 };
 
 const Far: Component = () => (
-  <Show when={moved() || realmOn("hush") || !!history.state?.handoff} fallback={<Navigate href="/moon" />}>
+  <Show when={import.meta.env.DEV && moved()} fallback={<Navigate href="/moon" />}>
     <Hush />
   </Show>
 );

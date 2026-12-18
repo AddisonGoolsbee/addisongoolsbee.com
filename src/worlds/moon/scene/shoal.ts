@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { frameOf, placeOn } from "../../../engine/portals";
 import { trophyCount } from "../../../trophies";
 import * as GALAXY from "../../galaxy/layout";
+import { buildFarPlanet } from "../../../features/neighbor/far/sight";
 import { HALL_SCALE, hallGeometry } from "../../trophies/exterior";
 import { MOON_TURN, PERIGEE, toMoon } from "../../galaxy/sky";
 import { BEACONS, buildExterior } from "../../station/exterior";
@@ -79,7 +80,7 @@ export function buildShoal() {
     perigee.add(m);
     return { m, b };
   });
-  group.add(perigee);
+  group.add(perigee, buildFarPlanet("moon"));
 
   return {
     group,

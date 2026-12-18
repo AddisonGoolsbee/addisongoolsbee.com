@@ -5,6 +5,7 @@ import { joinStage, onTick } from "../../engine/physics2d/loop";
 import type { Stage } from "../../engine/physics2d/stage";
 import { blurbType, changelogVisible, partyModeActive } from "../../utils/state";
 import { freeFor, holdTakeover } from "../../utils/takeover";
+import { lettersOpen } from "../neighbor";
 import { placeCord, type Box } from "./layout";
 import { H, Rope } from "./rope";
 import type { Collapse, Gravity } from "./types";
@@ -230,8 +231,9 @@ const Cord: Component = () => {
     }
 
     const hidden = (r: Rope) => r.length + 60;
-    main.rope.liftTarget = placed() && now > shownAt && (available() || phase() !== "idle") ? 0 : hidden(main.rope);
-    float.rope.liftTarget = !calm && (phase() === "falling" || phase() === "down") ? 0 : hidden(float.rope);
+    const mail = lettersOpen();
+    main.rope.liftTarget = placed() && now > shownAt && !mail && (available() || phase() !== "idle") ? 0 : hidden(main.rope);
+    float.rope.liftTarget = !calm && !mail && (phase() === "falling" || phase() === "down") ? 0 : hidden(float.rope);
 
     for (const [s] of strands) {
       if (auto?.strand === s) {

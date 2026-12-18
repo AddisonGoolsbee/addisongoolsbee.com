@@ -1,4 +1,4 @@
-import { branchYaw, FAN_SPREAD, leaf, LEAF_REACH, leafY, leafYaw, maturity, radius, ROOM, sideOf, twigOf, type Leaf } from "./model";
+import { bandKey, branchYaw, FAN_SPREAD, leaf, LEAF_REACH, leafY, leafYaw, maturity, poseOf, radius, ROOM, sideOf, twigOf, type Band, type Leaf } from "./model";
 import { POT, SEED_Y } from "./mesh";
 import type { Box } from "./bounds";
 
@@ -6,9 +6,11 @@ export interface Spot {
   right: number;
   bottom: number;
   fit: number;
+  band: Band | null;
 }
 
-const SNUG = 2;
+export const EDGE_GAP = 8;
+export const BEHIND = 16;
 const INK = 4;
 const STEP = 12;
 const SEED_REACH = 18;
@@ -31,6 +33,7 @@ interface Arm {
 interface Shape {
   leaves: number;
   shown: number;
+  band: string;
   stem: { y: number; r: number }[];
   arms: Arm[];
 }
@@ -44,7 +47,7 @@ function arm(y: number, yaw: number, along: number, side: number, length: number
 }
 
 function shapeOf(leaves: number, shown: number): Shape {
-  if (cached && cached.leaves === leaves && cached.shown === shown) return cached;
+  if (cached && cached.leaves === leaves && cached.shown === shown && cached.band === bandKey()) return cached;
   const stem = [];
   for (let y = 0; y <= shown; y += STEP) stem.push({ y, r: radius(y, shown) });
   const arms: Arm[] = [];
@@ -53,18 +56,22 @@ function shapeOf(leaves: number, shown: number): Shape {
     if (y > shown) break;
     const s = spec(k);
     const size = maturity(k, shown);
-    const along = Math.cos(s.rise) * s.length * size * LEAF_REACH;
+    const [yaw, rise] = poseOf(s, leafYaw(s));
+    const along = Math.cos(rise) * s.length * size * LEAF_REACH;
     const side = sideOf(s) * s.length * size;
     const length = s.length * size;
     const stem = radius(y, shown);
-    arms.push(arm(y, leafYaw(s), along, side, length, stem));
-    if (s.twin) arms.push(arm(y, leafYaw(s, s.yaw + Math.PI), along, side, length, stem));
+    arms.push(arm(y, yaw, along, side, length, stem));
+    if (s.twin) {
+      const [back, up] = poseOf(s, leafYaw(s, s.yaw + Math.PI));
+      arms.push(arm(y, back, Math.cos(up) * s.length * size * LEAF_REACH, side, length, stem));
+    }
     if (s.branch) {
       const twig = twigOf(s) * size;
       arms.push({ ...arm(y, branchYaw(s), twig + length * 0.6 * LEAF_REACH, FAN_SPREAD * length, twig + length, stem), right: ROOM });
     }
   }
-  return (cached = { leaves, shown, stem, arms });
+  return (cached = { leaves, shown, band: bandKey(), stem, arms });
 }
 
 export function reach(lo: number, hi: number, leaves: number, shown: number) {
@@ -109,9 +116,13 @@ export function plantBoxes(vw: number, vh: number, leaves: number, shown: number
   return boxes;
 }
 
-export const potRight = (edge: number, fit: number) => edge + SNUG + INK + POT.rim * fit;
+export const potRight = (fit: number) => EDGE_GAP + INK + ROOM * fit;
 
-export function plantSpot(vw: number, vh: number, ground: number, edge = 0): Spot {
+export function plantSpot(vw: number, vh: number, ground: number, card: Box | null): Spot {
   const fit = plantFit(vw, vh);
-  return { fit, right: potRight(edge, fit), bottom: ground - POT.depth * (1 - fit) };
+  const right = potRight(fit);
+  const bottom = ground - POT.depth * (1 - fit);
+  const base = vh - bottom;
+  const band = card && { lo: (base - card.bottom) / fit, hi: (base - card.top) / fit, left: (vw - right - card.right + BEHIND - INK) / fit };
+  return { fit, right, bottom, band };
 }

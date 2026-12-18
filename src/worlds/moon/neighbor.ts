@@ -52,10 +52,10 @@ export function* buildNeighbor(o: NeighborOptions) {
   const inverse = new THREE.Matrix4();
   const local = new THREE.Vector3();
   const lv = new THREE.Vector3();
-  const anchor = new THREE.Vector3();
   const screen = new THREE.Vector3();
   const doorAt = toWorld(DOOR_CENTRE);
   const intercomAt = view.box.getWorldPosition(new THREE.Vector3());
+  const intercomTop = toWorld(new THREE.Vector3(BASE.intercom[0], BASE.intercom[1] + 0.32, BASE.door.front + 0.05));
   const say = createBubble("neighbor-talk");
 
   const left = moved();
@@ -137,8 +137,7 @@ export function* buildNeighbor(o: NeighborOptions) {
 
   const place = () => {
     if (!chat || away) return say.hide();
-    view.group.localToWorld(anchor.set(BASE.intercom[0], BASE.intercom[1] + 0.32, BASE.door.front + 0.05));
-    say.show(project(anchor), chat.text);
+    say.show(project(intercomTop), chat.text);
   };
 
   const pose = (position: THREE.Vector3): Pose => ({ position: position.toArray() as V3, look: [0, 0, 1], velocity: [0, 0, 0] });
@@ -148,6 +147,11 @@ export function* buildNeighbor(o: NeighborOptions) {
   const viewer: Viewer = {
     feet: new THREE.Vector3(),
     here: onMoon,
+    intercom: {
+      at: intercomAt,
+      screen: () => (character.feet.distanceTo(doorAt) > WANDER ? null : project(intercomTop)),
+      glow: () => void (glow = 1),
+    },
     screen(p) {
       const eye = inHouse(ctx.camera.position);
       const k = (HOUSE_DOOR.plane - eye.z) / (p.z - eye.z);

@@ -11,9 +11,9 @@ import { createBubble } from "../bubble";
 import { createChat, type Chat } from "../chat";
 import { readMonth } from "../days";
 import { AFTER, WELCOME, type Mood } from "../dialogue";
-import { CROSS_PAST, HOUSE_DOOR, outBack, outOfHouse } from "../door";
+import { CROSS_PAST, HOUSE_DOOR, outOfHouse } from "../door";
 import { moved, story, waiting, welcome } from "../live";
-import { createVisit, NEAR, outsideViewer, type Viewer, type VisitState } from "../visit";
+import { createVisit, heardAt, NEAR, outsideViewer, type Heard, type Viewer, type VisitState } from "../visit";
 import { blip } from "../voice";
 import { createCalm, surface } from "./calm";
 import { chimeAt, createChimes } from "./chimes";
@@ -132,9 +132,9 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
   };
   const viewer = () => (ctx.current() ? (self.feet.copy(character.feet), self) : outsideViewer());
   const distance = (v: Viewer | null) => (v && neighbor ? Math.hypot(v.feet.x - neighbor.group.position.x, v.feet.z - neighbor.group.position.z) : Infinity);
+  let heard: Heard | null = null;
   const voice = (ch: string, mood: Mood, loud: boolean) => {
-    const v = viewer();
-    if (v) blip(ch, mood, loud, v.here(head().clone()));
+    if (heard) blip(ch, mood, loud, heard.voice(head().clone()));
   };
   const visit =
     neighbor && !story.facts().welcomed
@@ -161,18 +161,20 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
     if (!neighbor) return;
     const v = viewer();
     const d = distance(v);
+    heard = heardAt(v, above.copy(head()).setY(headAt.y + 0.5));
+    const run = heard ? dt : 0;
     let line = "";
     if (visiting()) {
-      visit!.step(dt, d);
+      visit!.step(run, d);
       if (visit!.state === "talking") line = visit!.chat.text;
     }
     const c = chatter;
     if (c && d > NEAR.leave) chatter = null;
     else if (c) {
-      c.step(dt);
+      c.step(run);
       line = c.text;
     }
-    bubble.show(line && v ? v.screen(above.copy(head()).setY(headAt.y + 0.5)) : null, line);
+    bubble.show(line && heard ? heard.at : null, line);
   };
   let swing = 0;
   let swingVel = 0;
@@ -355,11 +357,6 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
       if (outOfHouse(feet, c.body.velocity)) {
         if (ctx.cross("neighbor-door", pose())) return;
         c.teleport(feet.setZ(HOUSE_DOOR.plane + CROSS_PAST));
-        c.body.velocity.set(0, 0, 0);
-      }
-      if (empty && outBack(feet, c.body.velocity)) {
-        if (ctx.cross("neighbor-move", pose())) return;
-        c.teleport(feet.setZ(-HOUSE_DOOR.plane - CROSS_PAST));
         c.body.velocity.set(0, 0, 0);
       }
       c.place(camera, look.pitch, world.alpha, dt, { reduced });

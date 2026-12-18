@@ -1,4 +1,5 @@
 import {
+  type BufferGeometry,
   Color,
   DirectionalLight,
   DynamicDrawUsage,
@@ -59,8 +60,8 @@ function overlay(trophy: Trophy) {
   return { root, dim, canvas, label };
 }
 
-function sparkles() {
-  const mesh = new InstancedMesh(assemble([part(sparkleGeometry(), [1, 1, 1], { jitter: 0 })]), new MeshBasicMaterial({ vertexColors: true }), SPARKS);
+function sparkles(shape: BufferGeometry) {
+  const mesh = new InstancedMesh(assemble([part(shape, [1, 1, 1], { jitter: 0 })]), new MeshBasicMaterial({ vertexColors: true }), SPARKS);
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   const tint = new Color();
   const state = Array.from({ length: SPARKS }, (_, i) => {
@@ -130,7 +131,7 @@ export async function celebrate(trophy: Trophy) {
   model.root.position.y = -0.3;
   holder.add(inner);
   scene.add(holder);
-  const sparks = sparkles();
+  const sparks = sparkles(model.spark?.() ?? sparkleGeometry());
   scene.add(sparks.mesh);
 
   const resize = () => {
