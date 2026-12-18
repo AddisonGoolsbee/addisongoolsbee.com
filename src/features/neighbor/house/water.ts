@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Group, Mesh, ShaderMaterial, Vector3, 
 import { color, hash, toon, withOutline } from "../../../engine/style";
 import { assemble, lathe, part, rgb, rod } from "../../../engine/style/shapes";
 import { CALM, surface, type Calm } from "./calm";
-import { POND, SPOUT } from "./layout";
+import { POND } from "./layout";
 import { mix } from "./tint";
 
 const VERT = `
@@ -116,10 +116,9 @@ function flowerGeometry() {
 export interface Pond {
   group: Group;
   frame(now: number, lamp: Vector3): void;
-  landing: Vector3;
 }
 
-export function createPond(calm: Calm, o: { onDrip(at: Vector3): void; reduced: boolean; still?: boolean; spout?: boolean }): Pond {
+export function createPond(calm: Calm, o: { reduced: boolean }): Pond {
   const group = new Group();
   const uniforms = {
     uR: { value: Array.from({ length: CALM.slots }, () => new Vector4(0, 0, -100, 0)) },
@@ -153,52 +152,9 @@ export function createPond(calm: Calm, o: { onDrip(at: Vector3): void; reduced: 
     return { ...p, holder, x: POND.x + p.x, z: POND.z + p.z, drift: hash(i, 9, 1) * Math.PI * 2 };
   });
 
-  const stone = toon("#ffffff", { vertexColors: true });
-  const lipY = 0.92;
-  const lip = new Vector3(SPOUT.x + 0.32, lipY, SPOUT.z - 0.24);
-  const spout = withOutline(
-    new Mesh(
-      assemble([
-        part(rod(0.09, lipY, 7, 0.02, 0.07), mix("moonlit-lo", "dusk", 0.35), { at: [SPOUT.x, lipY / 2, SPOUT.z], jitter: 0.07 }),
-        part(rod(0.05, 0.48, 6, 0.012, 0.035), mix("moonlit-lo", "dusk", 0.25), { at: [SPOUT.x + 0.16, lipY, SPOUT.z - 0.12], rot: [0.72, -0.64, 1.1], jitter: 0.06, seed: 2 }),
-      ]),
-      stone,
-    ),
-  );
-  spout.visible = o.spout ?? true;
-  group.add(spout);
-  const drop = new Mesh(lathe([[0, -0.03], [0.014, -0.012], [0.01, 0.012], [0, 0.03]], 5), toon("seafoam"));
-  drop.visible = false;
-  group.add(drop);
-  const landing = new Vector3(lip.x, POND.water, lip.z);
-  let nextDrip = 2.5;
-  let dropT = -1;
-  const fallTime = Math.sqrt((2 * (lipY - POND.water)) / 9.8);
-
-  const tick = (now: number) => {
-    if (o.still || !spout.visible) return;
-    if (now >= nextDrip && dropT < 0) {
-      dropT = now;
-      nextDrip = now + 5.5 + hash(now, 1, 2) * 2.5;
-    }
-    drop.visible = dropT >= 0;
-    if (dropT < 0) return;
-    const t = now - dropT;
-    if (t >= fallTime) {
-      dropT = -1;
-      drop.visible = false;
-      calm.ripple(landing.x, landing.z, now, CALM.drip);
-      o.onDrip(landing);
-      return;
-    }
-    drop.position.set(lip.x, lipY - 0.5 * 9.8 * t * t, lip.z);
-  };
-
   return {
     group,
-    landing,
     frame(now, lamp) {
-      tick(now);
       uniforms.uTime.value = now;
       uniforms.uLevel.value = o.reduced ? calm.level * 0.4 : calm.level;
       uniforms.uLamp.value.copy(lamp);

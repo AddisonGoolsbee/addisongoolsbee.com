@@ -38,7 +38,6 @@ export const ROUTES = {
   "drive-in": "/drive-in",
   trophies: "/trophies",
   neighbor: "/neighbor",
-  hush: "/hush",
 } as const;
 
 export type Place = keyof typeof ROUTES;

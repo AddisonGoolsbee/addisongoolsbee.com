@@ -72,7 +72,7 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
   const calm = createCalm();
   const audio = createWorldAudio();
   ctx.own(() => audio.dispose());
-  const sound = createHouseSound(audio, { air: false });
+  const sound = createHouseSound(audio);
   ctx.own(() => sound.dispose());
   let time = 0;
   let hud: Hud | null = null;
@@ -80,7 +80,7 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
   const room = yield* growRoom(world, empty ? "empty" : "home");
   scene.add(room.group);
   yield;
-  const pond = createPond(calm, { onDrip: (p) => sound.drip(p), reduced, still: empty, spout: false });
+  const pond = createPond(calm, { reduced });
   scene.add(pond.group);
   yield;
   const garden = yield* growGarden(world, calm, { onLeafLand: (p, water) => water && calm.ripple(p.x, p.z, time, 0.006), bare: empty });

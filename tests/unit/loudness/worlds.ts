@@ -346,7 +346,6 @@ const houseEntries: Entry[] = [
   houseOf("bed", "ambience", (s) => s.frame(0, 0), 4),
   houseOf("bed, calm", "ambience", (s) => s.frame(0, 1), 4),
   houseOf("chime, hard clap", "feedback", (s) => s.chime(1318.5, 0.07, AT), 3),
-  houseOf("drip", "tick", (s) => s.drip(AT)),
   houseOf("plop", "tick", (s) => s.plop(AT, 1)),
   houseOf("tsk", "tick", (s) => s.tsk(10, AT)),
   houseOf("rattle", "tick", (s) => s.rattle(AT)),

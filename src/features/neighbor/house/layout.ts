@@ -18,7 +18,6 @@ export const SPAWN = new Vector3(0, 0, 5.5);
 export const POND = { x: 0.3, z: -0.9, radius: 1.85, rim: 0.42, water: 0.3 };
 export const TREE = { x: -3.7, z: -2.3 };
 export const CHIMES = new Vector3(-1.9, 3.55, -2.4);
-export const SPOUT = { x: POND.x - 1.35, z: POND.z + 1.05 };
 export const NEIGHBOR = { x: 2.55, z: 0.15, face: -2.1 };
 export const EVIDENCE = { angle: 102 * DEG, height: 1.55 };
 export const CAIRN = { x: -2.9, z: 1.4 };

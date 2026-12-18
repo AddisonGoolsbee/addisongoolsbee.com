@@ -14,7 +14,6 @@ export const REALM_CONFIG: RealmConfig = {
     { id: "galaxy", load: () => Promise.all([import("./galaxy/game"), import("./galaxy")]).then(([m]) => ({ build: m.buildGalaxy })) },
     { id: "station", load: () => Promise.all([import("./station/world"), import("./station")]).then(([m]) => ({ build: m.buildStation })) },
     { id: "neighbor", load: () => Promise.all([import("../features/neighbor/house"), import("./neighbor")]).then(([m]) => ({ build: m.buildHouse })) },
-    { id: "hush", load: () => Promise.all([import("../features/neighbor/far"), import("./hush")]).then(([m]) => ({ build: m.buildFar })) },
   ],
   links: [
     { edge: "shaft", load: 30, unload: 36, openings: { moon: { offset: -NECK, radius: OPENING }, vault: { offset: 0, radius: OPENING } } },

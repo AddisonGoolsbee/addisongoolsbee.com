@@ -182,5 +182,4 @@ test("after the postcard the moon house is empty and walled in at the back, with
   await page.keyboard.up("KeyW");
   await expect(page).toHaveURL(/\/neighbor$/);
   expect((await page.evaluate(() => (window as any).__house.feet()))[2]).toBeGreaterThan(-6.9);
-  expect(await page.evaluate(() => (window as any).__realm.stats().ready)).not.toContain("hush");
 });

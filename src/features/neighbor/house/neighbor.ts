@@ -1,4 +1,4 @@
-import { Group, LatheGeometry, Mesh, Vector2, Vector3, type BufferGeometry, type Object3D } from "three";
+import { Group, LatheGeometry, Mesh, Vector2, Vector3, type BufferGeometry } from "three";
 import { capsule, type World } from "../../../engine/physics3d";
 import { toon, withOutline } from "../../../engine/style";
 import { assemble, lathe, part, ring, rod, rgb, chamferBox, strut } from "../../../engine/style/shapes";
@@ -133,26 +133,9 @@ function teacup() {
   return { cup, saucer };
 }
 
-function earmuffParts() {
-  const p: BufferGeometry[] = [];
-  const band = mix("dusk", "ink", 0.2);
-  const fluff = mix("berry", "paper-dim", 0.35);
-  p.push(part(ring(0.255, 0.028, 5, 16, Math.PI), band, { at: [0, 0.03, -0.02], jitter: 0.03 }));
-  for (const side of [-1, 1]) {
-    p.push(part(lathe([[0, -0.07], [0.1, -0.06], [0.135, 0], [0.1, 0.06], [0, 0.07]], 9), fluff, { at: [side * 0.25, 0.02, -0.01], rot: [0, 0, Math.PI / 2], scale: [1, 1.05, 1], jitter: 0.08, seed: side + 3 }));
-    p.push(part(lathe([[0, -0.02], [0.08, -0.015], [0.085, 0.02], [0, 0.025]], 8), band, { at: [side * 0.32, 0.02, -0.01], rot: [0, 0, Math.PI / 2] }));
-  }
-  return assemble(p);
-}
-
 export interface Neighbor {
   group: Group;
   head: Group;
-  body: Group;
-  arms: [Group, Group];
-  cup: Object3D[];
-  earmuffs: Group;
-  hold(on: boolean): void;
   walk(to: Spot): void;
   readonly walking: boolean;
   frame(now: number, dt: number, player: Vector3, level: number): void;
@@ -169,7 +152,7 @@ export interface Spot {
 const STRIDE = { speed: 0.85, turn: 5, bob: 0.025, rate: 9 };
 const angleTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-export function createNeighbor(world: World, o: { at?: Spot; earmuffs?: boolean } = {}): Neighbor {
+export function createNeighbor(world: World, o: { at?: Spot } = {}): Neighbor {
   const spot = o.at ?? NEIGHBOR;
   const mat = toon("#ffffff", { vertexColors: true });
   const group = new Group();
@@ -219,14 +202,7 @@ export function createNeighbor(world: World, o: { at?: Spot; earmuffs?: boolean 
   cup.position.set(0.02, -0.1, 0.29);
   shoulders[1].add(cup);
 
-  const earmuffs = new Group();
-  earmuffs.name = "earmuffs";
-  earmuffs.add(withOutline(new Mesh(earmuffParts(), mat)));
-  earmuffs.visible = !!o.earmuffs;
-  head.add(earmuffs);
-
   const standing = world.add({ shape: capsule(0.3, 1.45), kind: "static", position: new Vector3(spot.x, 0.73, spot.z) });
-  let held = false;
   let goal: Spot | null = null;
   let strideT = 0;
 
@@ -268,13 +244,6 @@ export function createNeighbor(world: World, o: { at?: Spot; earmuffs?: boolean 
   return {
     group,
     head,
-    body,
-    arms: [shoulders[0], shoulders[1]],
-    cup: [saucer, cup],
-    earmuffs,
-    hold(on) {
-      held = on;
-    },
     walk(to) {
       goal = to;
     },
@@ -293,7 +262,6 @@ export function createNeighbor(world: World, o: { at?: Spot; earmuffs?: boolean 
       glareUntil = now + 1.8;
     },
     frame(now, dt, player, level) {
-      if (held) return;
       stride(dt);
       startle *= Math.exp(-dt / 0.9);
       squash *= Math.exp(-dt / 0.25);

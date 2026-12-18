@@ -58,7 +58,7 @@ export function createEmpty() {
   const pale = toon(color("moonlit-hi").lerp(color("paper-dim"), 0.12));
   const dot = new MeshBasicMaterial({ color: color("muted") });
   for (const m of MARKS) {
-    const p = onInnerWall("empty", m.angle, 0.004);
+    const p = onInnerWall(m.angle, 0.004);
     const mesh = new Mesh(new PlaneGeometry(m.w, m.h), pale);
     mesh.position.set(p.x, m.y, p.z);
     mesh.rotation.y = p.yaw;
