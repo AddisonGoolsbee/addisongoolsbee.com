@@ -108,15 +108,21 @@ async function settles(page: Page, until: "down" | "idle", act: () => Promise<vo
     expect(state, `the cord is ${until} once the pile's animations end`).toBe(until);
     return;
   }
-  for (;;) {
-    const [state, time] = await page.evaluate(() => [
-      document.querySelector('[data-collapse="cord"]')?.getAttribute("data-state"),
-      Number(document.querySelector('[data-collapse="scene"]')?.getAttribute("data-time")),
-    ]);
-    if (state === until) return;
-    expect(time - start, `the pile reaches ${until} within ${SETTLE_GAME_MS} ms of game time, still ${state}`).toBeLessThan(SETTLE_GAME_MS);
-    await page.waitForTimeout(100);
-  }
+  let last = "";
+  await expect
+    .poll(
+      async () => {
+        const [state, time] = await page.evaluate(() => [
+          document.querySelector('[data-collapse="cord"]')?.getAttribute("data-state"),
+          Number(document.querySelector('[data-collapse="scene"]')?.getAttribute("data-time")),
+        ]);
+        last = state === until || Number(time) - start < SETTLE_GAME_MS ? String(state) : `late, still ${state}`;
+        return last === until || last.startsWith("late");
+      },
+      { intervals: [100], timeout: 60_000 },
+    )
+    .toBe(true);
+  expect(last, `the pile reaches ${until} within ${SETTLE_GAME_MS} ms of game time`).toBe(until);
 }
 
 async function collapse(page: Page) {
@@ -136,6 +142,8 @@ const pieceCenters = (page: Page) =>
     }),
   );
 
+// the pile settles on its own game clock, which a warped page clock outruns
+test.use({ warp: 1 });
 test.describe("pull cord collapse", () => {
   test.slow();
 
