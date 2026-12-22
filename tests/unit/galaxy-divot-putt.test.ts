@@ -106,6 +106,17 @@ function warm(s: S) {
   }
 }
 
+function twoIn(s: S) {
+  aim(s, cupSpot(0).at);
+  expect(putt(s).cups).toBe("100");
+  s.runtime.land(standSpot());
+  s.tick({}, 30);
+  aim(s, cupSpot(1).at);
+  aim(s, cupSpot(1).at);
+  warm(s);
+  expect(putt(s, () => s.status().divotLine === "cup1").cups).toBe("110");
+}
+
 const sideways = (s: S, a: number) => {
   const up = s.ball.position.clone().sub(DIVOT.center).normalize();
   const toCup = cupSpot(0).at.sub(s.ball.position).projectOnPlane(up).normalize();
@@ -526,14 +537,7 @@ describe("Divot's putt line", () => {
     const s = setup();
     const lift = s.scene.getObjectByName("divot-lift")!;
     expect(lift.visible).toBe(false);
-    aim(s, cupSpot(0).at);
-    expect(putt(s).cups).toBe("100");
-    s.runtime.land(standSpot());
-    s.tick({}, 30);
-    aim(s, cupSpot(1).at);
-    aim(s, cupSpot(1).at);
-    warm(s);
-    expect(putt(s, () => s.status().divotLine === "cup1").cups).toBe("110");
+    twoIn(s);
     s.tick({}, 30);
     expect(lift.visible).toBe(true);
     const axis = DISC_MID.clone();
@@ -551,9 +555,23 @@ describe("Divot's putt line", () => {
     expect(lift.visible).toBe(false);
   });
 
+  it("keeps the gold pad beside the disc shut until cups 1 and 2 are in, so you never reach the disc while the ball waits on the green", () => {
+    const s = setup();
+    const pad = s.runtime.blooms.find((b) => b.id === "divot-disc")!;
+    s.runtime.land(boardPad());
+    s.tick({}, 90);
+    expect(pad.view.group.visible).toBe(false);
+    expect(s.runtime.cue).toBe(null);
+    s.tick({ jump: true }, 3);
+    s.tick({}, 60);
+    expect(s.runtime.flying).toBeFalsy();
+    expect(s.character.up.dot(DISC.up)).toBeLessThan(0.99);
+  });
+
   it("flies you from the gold pad beside the disc onto its top by the tee, and a double jump there keeps you on top", () => {
     const s = setup();
     const c = s.character;
+    twoIn(s);
     s.runtime.land(boardPad());
     s.tick({}, 90);
     expect(s.runtime.cue).toBe("divot-disc");

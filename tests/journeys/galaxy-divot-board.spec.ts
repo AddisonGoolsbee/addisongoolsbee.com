@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect, type Player } from "./play";
 import { galaxy, type V } from "./galaxy-b";
+import { twoIn } from "./galaxy-divot-kit";
 
 const dot = (a: number[], b: number[]) => a.reduce((s, c, i) => s + c * b[i], 0);
 const gap = (a: number[], b: number[]) => Math.hypot(...a.map((c, i) => c - b[i]));
@@ -20,7 +21,7 @@ async function doubleJump(page: Page, play: Player, g: ReturnType<typeof galaxy>
 }
 
 for (let n = 1; n <= 3; n++)
-  test(`Divot disc boarding ${n}: get onto the disc's top by its tee from the green, counting tries (${STRATEGY})`, async ({ page, play }) => {
+  test(`Divot disc boarding ${n}: with cups 1 and 2 in, get onto the disc's top by its tee from the green, counting tries (${STRATEGY})`, async ({ page, play }) => {
     test.setTimeout(600_000);
     const g = galaxy(page, play);
     await g.open("divot:tee");
@@ -29,6 +30,7 @@ for (let n = 1; n <= 3; n++)
       const s = await g.seen();
       return s.grounded && dot(s.up, p.up) > 0.9 && gap(s.pos, p.tee) < 1.6;
     };
+    await twoIn(page, play, g);
     let tries = 0;
     let top = false;
     while (!top && tries < 6) {
