@@ -1,7 +1,7 @@
 import { sfx } from "../../../src/engine/sound";
 import type { Mood } from "../../../src/features/neighbor/dialogue";
-import { clapHit, clapMiss, hisClap } from "../../../src/features/neighbor/concert/sound";
 import { speak } from "../../../src/features/neighbor/voice";
+import { playClap } from "../../../src/features/clapskins/sound";
 import { cue, type Category, type Entry } from "./kit";
 
 const LAYER: [string, Category, object?][] = [
@@ -57,8 +57,10 @@ const LAYER: [string, Category, object?][] = [
   ["arcade.over", "event"],
   ["arcade.win", "event"],
   ["choir", "music"],
-  ...(["stadium", "snap", "block", "bubble", "bell", "crowd"].map((id) => [`clap.${id}`, "feedback"]) as [string, Category][]),
+  ...(["bubble", "bell"].map((id) => [`clap.${id}`, "feedback"]) as [string, Category][]),
   ["plant.bloop", "feedback"],
+  ["speedclap.crowd", "ambience"],
+  ["speedclap.woo", "ambience"],
   ["plant.leaf", "feedback"],
   ["plant.pot", "feedback"],
   ["plant.rustle", "tick"],
@@ -77,8 +79,6 @@ export const site: Entry[] = [
   { ...cue(sfx, "plant.yawn", "feedback", { kind: "wake" }), id: "plant.yawn wake" },
   { ...cue(sfx, "plant.leaf", "feedback", { value: 0 }), id: "plant.leaf lowest note" },
   { ...cue(sfx, "plant.leaf", "feedback", { value: 9 }), id: "plant.leaf highest note" },
-  { id: "concert clap, on the beat", category: "feedback", fire: clapHit },
-  { id: "concert clap, off the beat", category: "tick", fire: clapMiss },
-  { id: "neighbor's first clap", category: "feedback", fire: hisClap },
+  ...(["snap", "wood", "stadium", "applause"] as const).map((id): Entry => ({ id: `clap skin ${id}`, category: "feedback", fire: () => playClap(id) })),
   ...MOODS.map((mood): Entry => ({ id: `neighbor voice, ${mood}`, category: "typing", seconds: 3, fire: () => speak("Keep it DOWN over there, some of us sleep", mood) })),
 ];

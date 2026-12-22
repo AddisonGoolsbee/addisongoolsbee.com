@@ -47,8 +47,8 @@ export async function createBurst(): Promise<Burst | null> {
   let shown = false;
 
   const count = (n: number) => {
+    if (n !== live) canvas.dataset.pieces = String(n);
     live = n;
-    canvas.dataset.pieces = String(n);
   };
 
   const fit = () => {

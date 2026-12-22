@@ -6,11 +6,12 @@ import { blurbType, changelogVisible, partyModeActive, recursionLevel } from "..
 import { takeover } from "../../utils/takeover";
 import { midWord } from "../../secrets/typing";
 import { RESET_EVENT } from "../../secrets/resetEvent";
-import { clapSound } from "../../features/clapskins/choice";
-import { CLAP_URL, playClap } from "../../features/clapskins/sound";
-import { autoClapPress } from "../../secrets/spots/highfives";
+import { clapSkin } from "../../features/clapskins/choice";
+import { CLAP_URL, clapBuffer, playClap, warmClap } from "../../features/clapskins/sound";
+import { autoClapPress, clapButtonInView } from "../../secrets/spots/highfives";
+import { muted } from "../../secrets/spots/upgrades";
 import { bindLayer, sfx } from "./index";
-import { createLayer, decodeEarly } from "./layer";
+import { createLayer } from "./layer";
 
 const INTERACTIVE =
   'button:not([disabled]), a[href], [role="button"], [role="tab"], [role="switch"], [data-sfx], summary, select, label, input[type="checkbox"], input[type="radio"], [data-testid="name"]';
@@ -18,9 +19,9 @@ const PRESS: [string, string][] = [
   ["[data-high-five]", "highfive"],
   ['[data-testid="name"]', "name"],
 ];
-const clap = decodeEarly(CLAP_URL);
+const clap = clapBuffer();
 
-const clapNow = () => playClap(clapSound());
+const clapNow = () => playClap(clapSkin());
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -92,7 +93,8 @@ function watchSignals() {
   createRoot(() => {
     const flip = (sig: () => unknown, onId: string, offId: string) =>
       createEffect(on(sig, (v) => sfx(v ? onId : offId), { defer: true }));
-    createEffect(on(autoClapPress, clapNow, { defer: true }));
+    createEffect(on(autoClapPress, () => !muted() && clapButtonInView() && clapNow(), { defer: true }));
+    createEffect(on(clapSkin, warmClap));
     flip(changelogVisible, "panel.open", "panel.close");
     flip(() => blurbType() === "secrets", "secrets.open", "secrets.close");
     flip(partyModeActive, "party.on", "party.off");

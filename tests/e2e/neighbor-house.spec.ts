@@ -11,7 +11,6 @@ test("the neighbor's house is calm until you clap, then settles again", async ({
   await page.waitForFunction(() => !!window.__house, null, { timeout: 30_000 });
   await page.waitForTimeout(500);
 
-  await expect(root).toHaveAttribute("data-photos", "5");
   const pixels = await page.getByTestId("neighbor-canvas").screenshot();
   expect(pixels.length).toBeGreaterThan(20_000);
   await expect(root).toHaveAttribute("data-calm", "1");

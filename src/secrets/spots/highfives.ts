@@ -1,17 +1,18 @@
-import { createEffect, createRoot, createSignal, onCleanup } from "solid-js";
+import { createEffect, createMemo, createRoot, createSignal, onCleanup } from "solid-js";
 import { pocket } from "../../pocket";
 import { parse, serialize, STORE_KEY } from "../../pocket/store";
 import { showSecretMessage } from "../../utils/handlers";
 import { revealSkins } from "../../features/clapskins/choice";
 import { deliver, due } from "../../features/neighbor";
+import { logClaps } from "../../features/neighbor/days";
 import { RUNGS } from "../../features/neighbor/ids";
-import { AUTO_CLAPPER, autoClapping, hushed, multiplier, setAutoClapping } from "./upgrades";
+import { AUTO_CLAPPER, autoClapping, multiplier, muted, setAutoClapping } from "./upgrades";
 
 export const HIGH_FIVES_STORE = "high-fives";
 const SEAL_STORE = "high-fives-seal";
 export const MOST_PER_SECOND = 20;
 export const BURST = 20;
-const AUTO_MS = 1000 / 10;
+const AUTO_MS = 1000 / 7;
 export const RATE_MS = 1000;
 const HINT_AT = 456;
 const AUTO_LOCK = "high-fives-auto-clapper";
@@ -23,27 +24,25 @@ export interface Rung {
   name: string;
   blurb: string;
   message?: string;
-  announces?: readonly string[];
   reward?: () => void;
 }
 
-const rung = (count: number, name: string, blurb: string, more: Pick<Rung, "message" | "announces" | "reward"> = {}): Rung => ({ count, id: stepId(count), name, blurb, ...more });
+const rung = (count: number, name: string, blurb: string, more: Pick<Rung, "message" | "reward"> = {}): Rung => ({ count, id: stepId(count), name, blurb, ...more });
 
 export const JUKEBOX_AT = 100;
 
 export const LADDER: readonly Rung[] = [
-  rung(25, "Clappy Plant", "Twenty five claps grew a plant.", { message: "You got the Clappy Plant", announces: [stepId(25)] }),
-  rung(JUKEBOX_AT, "Jukebox", "A hundred claps bought the music.", { message: "You got the Jukebox", announces: [stepId(JUKEBOX_AT)] }),
-  rung(400, "Party mode unlocked", "Four hundred claps got you into the party.", { message: "Party mode unlocked", announces: [stepId(400)] }),
+  rung(25, "Clappy Plant", "Twenty five claps grew a plant.", { message: "You got the Clappy Plant" }),
+  rung(JUKEBOX_AT, "Jukebox", "A hundred claps bought the music.", { message: "You got the Jukebox" }),
+  rung(400, "Party mode unlocked", "Four hundred claps got you into the party.", { message: "Party mode unlocked" }),
   rung(1600, "Speed Clapper", "Sixteen hundred claps."),
   rung(6400, "6,400 Claps", "Sixty four hundred claps, and a hand to help.", {
     message: "You got the Auto Clapper",
-    announces: [AUTO_CLAPPER],
     reward: () => {
       if (pocket.give(AUTO_CLAPPER)) setAutoClapping(true);
     },
   }),
-  rung(25_600, "Clap Skins", "Twenty five thousand six hundred claps, your way.", { message: "You got Clap Skins", announces: [stepId(25_600)], reward: () => revealSkins() }),
+  rung(25_600, "Clap Skins", "Twenty five thousand six hundred claps, your way.", { message: "You got Clap Skins", reward: () => revealSkins() }),
   rung(RUNGS.complaint, "Noise Complaint", "A hundred and two thousand four hundred claps, and somebody heard."),
   rung(RUNGS.cease, "Cease and Desist", "Four hundred and nine thousand six hundred claps, and now it's legal."),
   // TODO: prizes for the rungs from here up
@@ -79,13 +78,20 @@ const [press, setPress] = createSignal(0);
 const [autoPress, setAutoPress] = createSignal(0);
 const [rate, setRate] = createSignal(0);
 const [autoRunning, setAutoRunning] = createSignal(false);
-const [handPress, setHandPress] = createSignal(0, { equals: false });
+const [counted, setCounted] = createSignal(0, { equals: false });
+const [inView, setInView] = createSignal(false);
 export const myHighFives = mine;
 export const highFivePress = press;
 export const autoClapPress = autoPress;
 export const clapsPerSecond = rate;
-export const autoClapperRunning = autoRunning;
-export const handClapAt = handPress;
+export const autoClapperParked = () => {
+  const n = mine();
+  return autoRunning() && nextStep(n) === n + 1;
+};
+export const autoClapperRunning = () => autoRunning() && !autoClapperParked();
+export const clapAt = counted;
+export const clapButtonInView = inView;
+export const setClapButtonInView = setInView;
 
 export function readHighFives() {
   const raw = localStorage.getItem(HIGH_FIVES_STORE);
@@ -125,7 +131,7 @@ function climb(n: number) {
   if (!top) return;
   const next = nextStep(n);
   const line = top.message ?? (next === null ? null : `Next thing at ${next.toLocaleString()}.`);
-  if (line) showSecretMessage(line, 4000, top.announces);
+  if (line) showSecretMessage(line, 4000);
 }
 
 let tokens = BURST;
@@ -140,27 +146,29 @@ export function countHighFive(now = performance.now(), source: "hand" | "auto" =
   }
   const was = readHighFives();
   const next = nextStep(was);
-  const n = source === "auto" && next !== null ? Math.min(was + multiplier(), next - 1) : was + multiplier();
+  const n = next === null ? was + multiplier() : Math.min(was + multiplier(), source === "auto" ? next - 1 : next);
   if (n === was) return null;
   store(n);
+  logClaps(n - was);
   stamps.push(now);
   settle(now);
-  if (source === "hand") setHandPress(now);
-  if (!hushed()) {
-    setPress((p) => p + 1);
-    if (source === "auto") setAutoPress((p) => p + 1);
-  }
+  setCounted(now);
+  if (source === "auto") setAutoPress((p) => p + 1);
+  if (!muted()) setPress((p) => p + 1);
   if (was < HINT_AT && n >= HINT_AT) showSecretMessage("There must be a better way...", 4000);
   if (source === "hand") climb(n);
   return n;
 }
 
+window.addEventListener("storage", (e) => e.key === SEAL_STORE && readHighFives());
+
 const [visible, setVisible] = createSignal(document.visibilityState === "visible");
 document.addEventListener("visibilitychange", () => setVisible(document.visibilityState === "visible"));
 
-createRoot(() =>
+createRoot(() => {
+  const wanted = createMemo(() => autoClapping() && visible());
   createEffect(() => {
-    if (!autoClapping() || !visible()) return;
+    if (!wanted()) return;
     const stop = new AbortController();
     navigator.locks
       .request(AUTO_LOCK, { signal: stop.signal }, () => {
@@ -178,5 +186,5 @@ createRoot(() =>
         if (!(err instanceof DOMException && err.name === "AbortError")) throw err;
       });
     onCleanup(() => stop.abort());
-  }),
-);
+  });
+});

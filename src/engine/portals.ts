@@ -38,7 +38,6 @@ export const ROUTES = {
   "drive-in": "/drive-in",
   trophies: "/trophies",
   neighbor: "/neighbor",
-  hush: "/hush",
 } as const;
 
 export type Place = keyof typeof ROUTES;
@@ -353,15 +352,6 @@ const edges = {
         forward: [-0.834465867, 0.267498829, 0.481779093],
       },
       neighbor: { origin: [0, 1.025, 7], up: [0, 0, 1], forward: Y },
-    },
-  },
-  "neighbor-move": {
-    from: "neighbor",
-    to: "hush",
-    both: true,
-    frames: {
-      neighbor: { origin: [0, 1.025, -7], up: [0, 0, -1], forward: Y },
-      hush: { origin: [0, 1.025, 14], up: [0, 0, -1], forward: Y },
     },
   },
 } satisfies Record<string, Edge>;

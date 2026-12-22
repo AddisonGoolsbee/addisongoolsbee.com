@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { createChat } from "../../src/features/neighbor/chat";
-import { conversation, dwell, KNOCKS } from "../../src/features/neighbor/dialogue";
+import { conversation, dwell, KNOCKS, WELCOME } from "../../src/features/neighbor/dialogue";
 import { LETTERS, MITTENS, POSTCARD, RUNGS } from "../../src/features/neighbor/ids";
 import { LETTER_TEXT, plainText } from "../../src/features/neighbor/letters";
 import { createStory, nextMail, parseStory, STORY_KEY, talkFor, type Facts } from "../../src/features/neighbor/story";
 import { POSTCARD_TEXT } from "../../src/features/neighbor/postcard";
-import { GREETING, TIRED } from "../../src/features/neighbor/far/lines";
-import { across, frameOf } from "../../src/engine/portals";
+import { frameOf } from "../../src/engine/portals";
 import { doorFrame } from "../../src/worlds/moon/neighborBase";
 
-const facts = (o: Partial<Facts> = {}): Facts => ({ letters: [], heard: [], knocks: 0, open: false, moved: false, ...o });
+const facts = (o: Partial<Facts> = {}): Facts => ({ letters: [], heard: [], knocks: 0, open: false, welcomed: false, moved: false, ...o });
 
 function setup() {
   const store = new Map<string, string>();
@@ -48,7 +47,7 @@ describe("neighbor story", () => {
     expect(talkFor(facts({ letters: ["complaint", "cease"], open: true }), "cease")).toBeNull();
   });
 
-  it("remembers what was said and opens with the mittens", () => {
+  it("remembers what was said, opens the door, and keeps the mittens for the welcome", () => {
     const s = setup();
     s.found.add(LETTERS.complaint);
     s.hold(LETTERS.complaint);
@@ -63,9 +62,14 @@ describe("neighbor story", () => {
     s.hold(LETTERS.cease);
     expect(story.talk()).toBe("cease");
     story.finish("cease");
-    expect(s.found.has(MITTENS)).toBe(true);
+    expect(s.found.has(MITTENS)).toBe(false);
+    expect(story.facts().open).toBe(true);
+    expect(story.waiting()).toBe(true);
     expect(story.stage()).toBe("open");
     expect(story.talk()).toBeNull();
+    story.welcome();
+    expect(s.found.has(MITTENS)).toBe(true);
+    expect(story.waiting()).toBe(false);
   });
 
   it("ignores junk in storage", () => {
@@ -73,13 +77,12 @@ describe("neighbor story", () => {
     expect(parseStory('{"v":1,"heard":["cease","bogus"],"knocks":-3}')).toEqual({ v: 1, heard: ["cease"], knocks: 0 });
   });
 
-  it("the cease and desist opens the door before it gives the mittens", () => {
-    const lines = conversation("cease");
-    const open = lines.findIndex((l) => l.act === "open");
-    const give = lines.findIndex((l) => l.act === "give");
-    expect(open).toBeGreaterThan(-1);
-    expect(give).toBeGreaterThan(open);
-    expect(lines.map((l) => l.text)).toContain("Let's stop the clapping.");
+  it("the intercom talks about the cease and desist, and the mittens come in person", () => {
+    const intercom = conversation("cease").map((l) => l.text);
+    expect(intercom).toContain("Let's stop the clapping.");
+    expect(intercom.some((t) => /mittens/i.test(t))).toBe(false);
+    expect(WELCOME[0].text).toBe("Hi.");
+    expect(WELCOME.at(-1)!.text).toMatch(/mittens/);
   });
 
   it("knocks rotate", () => {
@@ -90,7 +93,7 @@ describe("neighbor story", () => {
   it("the letters say it", () => {
     const complaint = plainText(LETTER_TEXT.complaint);
     expect(complaint).toContain("Dear neighbor,");
-    expect(complaint).toContain("I've been very upset with the sound you've been making. I can hear it all the way out here on the moon. I'M PISSED.");
+    expect(complaint).toContain("I noticed you have been making a lot of sound with those flabby hands of yours. And I mean a LOT of sound. I can hear it all the way out here on the moon. I'M PISSED.");
     expect(plainText(LETTER_TEXT.cease)).toContain("CEASE AND DESIST");
   });
 });
@@ -130,24 +133,12 @@ describe("neighbor moves out", () => {
     expect(story.stage()).toBe("moved");
   });
 
-  it("says it on the card and sounds tired, not angry", () => {
+  it("says it on the card", () => {
     expect(POSTCARD_TEXT.message).toBe("I MOVED. DON'T.");
     expect(POSTCARD_TEXT.door).toBe("Left the door open. Still don't.");
     expect(POSTCARD_TEXT.name).toBe("Postcard");
-    const all = [...GREETING, ...TIRED.flat()];
-    expect(all.map((l) => l.text)).toContain("Light years. LIGHT YEARS.");
-    expect(all.every((l) => l.mood !== "loud" && l.mood !== "cross")).toBe(true);
-    expect(all.some((l) => /high.?five/i.test(l.text))).toBe(false);
   });
 
-  it("the back door of the old house comes out of the crate door on Hush, walking the same way", () => {
-    const out = across("neighbor-move", "neighbor", { position: [0.2, 0, -7.06], look: [0, 0, -1], velocity: [0, 0, -2] });
-    expect(out.position[0]).toBeCloseTo(0.2, 6);
-    expect(out.position[2]).toBeCloseTo(13.94, 6);
-    expect(out.velocity[2]).toBeCloseTo(-2, 6);
-    const back = across("neighbor-move", "hush", out);
-    back.position.forEach((v, i) => expect(v).toBeCloseTo([0.2, 0, -7.06][i], 6));
-  });
 });
 
 describe("neighbor chat", () => {

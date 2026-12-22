@@ -1,26 +1,15 @@
 import { DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry } from "three";
 import { color, toon } from "../../../engine/style";
-import { at, DEG, EVIDENCE, SAMPLER } from "./layout";
-import { PHOTO_SPOTS } from "./evidence";
+import { DEG, SAMPLER } from "./layout";
 import { onInnerWall } from "./room";
 import { HUSH } from "../postcard";
 import { canvasTexture, ink } from "./text";
 
-function marks() {
-  const out: { angle: number; y: number; w: number; h: number; tilt: number }[] = [];
-  const a = EVIDENCE.angle;
-  const base = at(a, 6.84, 0);
-  for (const s of PHOTO_SPOTS) {
-    const h = s.w * 0.75 + 0.1;
-    const x = base.x - Math.cos(a) * s.x;
-    const z = base.z + Math.sin(a) * s.x;
-    out.push({ angle: Math.atan2(x, z), y: EVIDENCE.height + s.y, w: s.w + 0.05, h, tilt: s.tilt });
-  }
-  out.push({ angle: SAMPLER.angle, y: SAMPLER.height, w: 0.9, h: 0.7, tilt: 0 });
-  out.push({ angle: 26 * DEG, y: 1.5, w: 0.38, h: 0.47, tilt: 0 });
-  out.push({ angle: -24 * DEG, y: 1.7, w: 0.7, h: 0.1, tilt: 0 });
-  return out;
-}
+const MARKS = [
+  { angle: SAMPLER.angle, y: SAMPLER.height, w: 0.9, h: 0.7 },
+  { angle: 26 * DEG, y: 1.5, w: 0.38, h: 0.47 },
+  { angle: -24 * DEG, y: 1.7, w: 0.7, h: 0.1 },
+];
 
 function view() {
   return canvasTexture(
@@ -68,11 +57,11 @@ export function createEmpty() {
   group.name = "moved-out";
   const pale = toon(color("moonlit-hi").lerp(color("paper-dim"), 0.12));
   const dot = new MeshBasicMaterial({ color: color("muted") });
-  for (const m of marks()) {
-    const p = onInnerWall("empty", m.angle, 0.004);
+  for (const m of MARKS) {
+    const p = onInnerWall(m.angle, 0.004);
     const mesh = new Mesh(new PlaneGeometry(m.w, m.h), pale);
     mesh.position.set(p.x, m.y, p.z);
-    mesh.rotation.set(0, p.yaw, m.tilt, "YXZ");
+    mesh.rotation.y = p.yaw;
     const hole = new Mesh(new PlaneGeometry(0.014, 0.014), dot);
     hole.position.set(0, m.h / 2 - 0.03, 0.002);
     mesh.add(hole);

@@ -74,7 +74,7 @@ test("totalreset then yes leaves the visitor exactly like a first visit", async 
   await page.waitForTimeout(SETTLE);
   expect(await stored(page)).toEqual(first);
   expect(await looks(page)).toEqual(firstLooks);
-  expect(await page.evaluate(() => [JSON.parse(localStorage.getItem("jukebox")!).songs.length, localStorage.getItem("pocket")?.includes("green-thumb") ?? false])).toEqual([6, false]);
+  expect(await page.evaluate(() => [JSON.parse(localStorage.getItem("jukebox")!).songs.length, localStorage.getItem("pocket")?.includes("green-thumb") ?? false])).toEqual([3, false]);
   await expect(page.getByTestId("auto-clapper")).toHaveCount(0);
 });
 

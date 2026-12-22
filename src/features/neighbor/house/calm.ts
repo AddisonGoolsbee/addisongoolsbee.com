@@ -8,7 +8,6 @@ export const CALM = {
   wave: 15,
   fade: 1.7,
   clap: 0.05,
-  drip: 0.012,
 };
 
 export interface Ripple {

@@ -1,26 +1,30 @@
-import { Mesh, Raycaster, Scene, Vector2, Vector3, type Object3D } from "three";
+import { Raycaster, Scene, Vector2, Vector3, type Object3D } from "three";
 import { createEffect, createRoot, on } from "solid-js";
 import { createWorldAudio } from "../../../engine/audio";
 import type { Source } from "../../../engine/interact";
 import { absolute, frameOf, type EdgeId, type Pose } from "../../../engine/portals";
-import { CharacterController, Grabber, World, sphere, zone, type Body } from "../../../engine/physics3d";
-import { createJug, onSoak } from "../../../engine/props/jug";
+import { CharacterController, Grabber, World, zone, type Body } from "../../../engine/physics3d";
 import type { Cold, Entry, Place, PlaceContext } from "../../../engine/realm";
-import { disposeTree, hash, rock, toon, withOutline } from "../../../engine/style";
-import { part } from "../../../engine/style/shapes";
-import { countHighFive, highFivePress } from "../../../secrets/spots/highfives";
-import { CROSS_PAST, HOUSE_DOOR, outBack, outOfHouse } from "../door";
-import { moved } from "../live";
+import { disposeTree, hash } from "../../../engine/style";
+import { countHighFive, highFivePress, myHighFives, readHighFives } from "../../../secrets/spots/highfives";
+import { createBubble } from "../bubble";
+import { createChat, type Chat } from "../chat";
+import { readMonth } from "../days";
+import { AFTER, WELCOME, type Mood } from "../dialogue";
+import { CROSS_PAST, HOUSE_DOOR, outOfHouse } from "../door";
+import { moved, story, waiting, welcome } from "../live";
+import { createVisit, heardAt, NEAR, outsideViewer, type Heard, type Viewer, type VisitState } from "../visit";
+import { blip } from "../voice";
 import { createCalm, surface } from "./calm";
 import { chimeAt, createChimes } from "./chimes";
 import { createEmpty } from "./empty";
 import { createEvidence } from "./evidence";
 import { growGarden } from "./garden";
-import { CAIRN, JUG_AT, POND, SPAWN } from "./layout";
+import { DOORSTEP, NEIGHBOR, POND, SPAWN } from "./layout";
 import { createNeighbor } from "./neighbor";
+import { growProps } from "./props";
 import { growRoom } from "./room";
 import { createHouseSound } from "./sound";
-import { mix } from "./tint";
 import { createPond } from "./water";
 
 
@@ -28,12 +32,17 @@ interface Hud {
   root: HTMLElement;
 }
 
+const THUD = { fall: 1.4, glare: 3.2 };
+const PICK_ASSIST = 0.12;
+
 export interface HouseState {
+  visit: VisitState | "after";
+  line: number;
+  heard: number;
   level: number;
   claps: number;
   ripples: number;
   fallen: number;
-  photos: number;
   swing: number;
   water: number;
 }
@@ -46,6 +55,9 @@ declare global {
       face(x: number, y: number, z: number): void;
       feet(): [number, number, number];
       state(): HouseState;
+      neighbor(): [number, number, number];
+      skip(): void;
+      props(): { name: string; at: [number, number, number]; held: boolean; sleeping: boolean }[];
       screen(x: number, y: number, z: number): { x: number; y: number; visible: boolean };
     };
   }
@@ -53,6 +65,7 @@ declare global {
 
 export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<unknown, Place> {
   const { camera, look, controls, reduced } = ctx;
+  readHighFives();
   const empty = moved();
   const scene = new Scene();
   const world = new World({ gravity: [zone.plane(new Vector3(0, -9.8, 0))] });
@@ -67,7 +80,7 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
   const room = yield* growRoom(world, empty ? "empty" : "home");
   scene.add(room.group);
   yield;
-  const pond = createPond(calm, { onDrip: (p) => sound.drip(p), reduced, still: empty });
+  const pond = createPond(calm, { reduced });
   scene.add(pond.group);
   yield;
   const garden = yield* growGarden(world, calm, { onLeafLand: (p, water) => water && calm.ripple(p.x, p.z, time, 0.006), bare: empty });
@@ -75,7 +88,7 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
   yield;
   const chimePos = chimeAt();
   const chimes = empty ? null : createChimes({ onRing: (f, g) => sound.chime(f, g, chimePos) });
-  const neighbor = empty ? null : createNeighbor(world);
+  const neighbor = empty ? null : createNeighbor(world, { at: story.facts().welcomed ? NEIGHBOR : DOORSTEP });
   if (chimes && neighbor) scene.add(chimes.group, neighbor.group);
   yield;
   const evidence = empty ? null : createEvidence();
@@ -84,24 +97,8 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
 
   const character = new CharacterController(world, { position: SPAWN.clone(), forward: new Vector3(0, 0, -1), speed: 2.8, shadow: scene });
   const grabber = new Grabber(world, character.body);
-  const jug = createJug(world, scene, { position: JUG_AT.clone(), fill: 0.85, capped: true, name: "house-jug", sleeping: true });
-  const offSoak = onSoak(world, scene, (p) => {
-    if (Math.hypot(p.x - POND.x, p.z - POND.z) > POND.radius) return false;
-    calm.ripple(p.x, p.z, time, 0.01);
-    return true;
-  });
-
-  const pebbleMat = toon("#ffffff", { vertexColors: true });
-  const pebbles = [0, 1, 2].map((i) => {
-    const r = 0.055 + 0.01 * i;
-    const mesh = withOutline(new Mesh(part(rock(r, 120 + i, 1, 0.2, 0.7), mix("moonlit-lo", "dusk", 0.3 + 0.15 * i), { jitter: 0.08 }), pebbleMat));
-    scene.add(mesh);
-    const a = 2.2 + i * 0.7;
-    const body = world.add({ shape: sphere(r * 0.8), position: new Vector3(CAIRN.x + Math.cos(a) * 0.85, 0.1, CAIRN.z + Math.sin(a) * 0.85), mass: 0.35, name: `pebble-${i}` });
-    world.bind(body, mesh);
-    return { body, mesh };
-  });
-  const loose: { body: Body; size: number; y: number }[] = [{ body: jug.body, size: 1, y: 0 }, ...pebbles.map((p) => ({ body: p.body, size: 0.3, y: 0 }))];
+  const props = yield* growProps(world, scene, { belongings: !empty });
+  const loose: { body: Body; size: number; y: number; fall: number }[] = props.map((p) => ({ body: p.body, size: p.size, y: p.body.position.y, fall: 0 }));
   yield;
 
   const ray = new Raycaster();
@@ -119,6 +116,65 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
 
   const headAt = new Vector3();
   const head = () => neighbor!.head.getWorldPosition(headAt);
+
+  const bubble = createBubble("house-talk");
+  const above = new Vector3();
+  const projected = new Vector3();
+  const self: Viewer = {
+    feet: new Vector3(),
+    here: (p) => p,
+    screen(p) {
+      const v = projected.copy(p).project(camera);
+      if (v.z >= 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) return null;
+      return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
+    },
+  };
+  const viewer = () => (ctx.current() ? (self.feet.copy(character.feet), self) : outsideViewer());
+  const distance = (v: Viewer | null) => (v && neighbor ? Math.hypot(v.feet.x - neighbor.group.position.x, v.feet.z - neighbor.group.position.z) : Infinity);
+  let heard: Heard | null = null;
+  const voice = (ch: string, mood: Mood, loud: boolean) => {
+    if (heard) blip(ch, mood, loud, heard.voice(head().clone()));
+  };
+  const visit =
+    neighbor && !story.facts().welcomed
+      ? createVisit(WELCOME, {
+          blip: voice,
+          act() {},
+          done() {
+            welcome();
+            neighbor.walk(NEIGHBOR);
+          },
+        })
+      : null;
+  const visiting = () => !!visit && visit.state !== "done" && waiting();
+  const visitState = (): HouseState["visit"] => (visit && visit.state !== "done" ? visit.state : "after");
+  let chatter: Chat | null = null;
+  let said = 0;
+  const talk = () => {
+    if (!neighbor) return;
+    if (visit && visit.state !== "done") return visiting() && visit.poke(distance(viewer()));
+    if (chatter) return chatter.skip();
+    chatter = createChat([AFTER[said++ % AFTER.length]], { blip: voice, act() {}, end: () => (chatter = null) });
+  };
+  const converse = (dt: number) => {
+    if (!neighbor) return;
+    const v = viewer();
+    const d = distance(v);
+    heard = heardAt(v, above.copy(head()).setY(headAt.y + 0.5));
+    const run = heard ? dt : 0;
+    let line = "";
+    if (visiting()) {
+      visit!.step(run, d);
+      if (visit!.state === "talking") line = visit!.chat.text;
+    }
+    const c = chatter;
+    if (c && d > NEAR.leave) chatter = null;
+    else if (c) {
+      c.step(run);
+      line = c.text;
+    }
+    bubble.show(line && heard ? heard.at : null, line);
+  };
   let swing = 0;
   let swingVel = 0;
 
@@ -135,25 +191,29 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
     sound.rattle(head());
     swingVel += 0.12 * (hash(now, 3, 5) > 0.5 ? 1 : -1);
   };
+  let loudToday = (readMonth().at(-1)?.claps ?? 0) > 0;
   const offClaps = createRoot((dispose) => {
     createEffect(on(highFivePress, () => ctx.current() && disturb(), { defer: true }));
+    createEffect(
+      on(
+        myHighFives,
+        () => {
+          const loud = (readMonth().at(-1)?.claps ?? 0) > 0;
+          if (loud !== loudToday) room.calendar?.();
+          loudToday = loud;
+        },
+        { defer: true },
+      ),
+    );
     return dispose;
   });
   ctx.own(offClaps);
 
   if (chimes && neighbor) {
-    ctx.register({ id: "house-chimes", object: chimes.pick, label: "Wind chimes", act: () => chimes.kick(time, 0.5) });
-    ctx.register({
-      id: "house-neighbor",
-      object: neighbor.group,
-      act: () => {
-        neighbor.shush(time);
-        sound.shh(head());
-      },
-    });
+    ctx.register({ id: "house-chimes", object: chimes.pick, act: () => chimes.kick(time, 0.5) });
+    ctx.register({ id: "house-neighbor", object: neighbor.group, act: () => talk() });
   }
-  ctx.register({ id: "house-jug", label: "Water jug", object: jug.object, enabled: () => !jug.body.held, act: () => grab(jug.body, jug.object) });
-  for (const p of pebbles) ctx.register({ id: p.body.name ?? "pebble", label: "Pebble", object: p.mesh, enabled: () => !p.body.held, act: () => grab(p.body, p.mesh) });
+  for (const p of props) ctx.register({ id: `house-${p.body.name}`, object: p.mesh, assist: PICK_ASSIST, enabled: () => !p.body.held, act: () => grab(p.body, p.mesh) });
 
   const eye = new Vector3();
   const dir = new Vector3();
@@ -169,7 +229,7 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
     garden.frame(time, dt);
     chimes?.frame(time, dt, calm.level);
     neighbor?.frame(time, dt, viewer, calm.level);
-    evidence?.frame(time, dt, calm.level, calm.claps);
+    evidence?.frame(time, dt, calm.level, myHighFives());
     if (!empty) sound.frame(time, calm.level);
   };
 
@@ -181,18 +241,27 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
     d.claps = String(calm.claps);
     d.ripples = String(calm.ripples.length);
     d.fallen = String(garden.fallen);
-    d.photos = String(evidence?.photos ?? 0);
     d.calm = calm.calm ? "1" : "0";
+    d.visit = visitState();
+    d.heard = String(myHighFives());
   };
 
   const splashes = (dt: number) => {
     for (const l of loose) {
       const p = l.body.position;
+      const vy = l.body.velocity.y;
       const inside = Math.hypot(p.x - POND.x, p.z - POND.z) < POND.radius;
       if (inside && l.y > POND.water && p.y <= POND.water) {
-        const speed = Math.min(6, Math.abs(l.body.velocity.y));
+        const speed = Math.min(6, Math.abs(vy));
         calm.ripple(p.x, p.z, time, Math.min(0.08, 0.012 + speed * 0.012 * l.size));
         sound.plop(p, l.size);
+        l.fall = 0;
+      }
+      l.fall = l.body.held ? 0 : Math.min(l.fall, vy);
+      if (l.fall < -THUD.fall && vy > -0.3) {
+        sound.thud(p, l.size, -l.fall);
+        if (neighbor && -l.fall > THUD.glare) neighbor.shush(time);
+        l.fall = 0;
       }
       l.y = p.y;
     }
@@ -225,11 +294,13 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
     },
     feet: () => character.feet.toArray() as [number, number, number],
     state: () => ({
+      visit: visitState(),
+      line: visit?.chat.index ?? -1,
+      heard: myHighFives(),
       level: calm.level,
       claps: calm.claps,
       ripples: calm.ripples.length,
       fallen: garden.fallen,
-      photos: evidence?.photos ?? 0,
       swing: chimes?.swing ?? 0,
       water: Math.abs(surface(calm.ripples, POND.x, POND.z, time, calm.level)),
     }),
@@ -237,6 +308,9 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
       const v = new Vector3(x, y, z).project(camera);
       return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight, visible: v.z < 1 };
     },
+    neighbor: () => (neighbor ? (head().toArray() as [number, number, number]) : [0, 0, 0]),
+    skip: talk,
+    props: () => props.map((p) => ({ name: p.body.name ?? "", at: p.body.position.toArray() as [number, number, number], held: !!p.body.held, sleeping: p.body.sleeping })),
   };
 
   const enter = (entry: Entry) => {
@@ -282,19 +356,16 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
         c.teleport(feet.setZ(HOUSE_DOOR.plane + CROSS_PAST));
         c.body.velocity.set(0, 0, 0);
       }
-      if (empty && outBack(feet, c.body.velocity)) {
-        if (ctx.cross("neighbor-move", pose())) return;
-        c.teleport(feet.setZ(-HOUSE_DOOR.plane - CROSS_PAST));
-        c.body.velocity.set(0, 0, 0);
-      }
       c.place(camera, look.pitch, world.alpha, dt, { reduced });
       splashes(dt);
       animate(dt, camera.position);
+      converse(dt);
       status();
     },
     idle(dt) {
       time += dt;
       animate(dt, camera.position);
+      converse(dt);
     },
     intercept(source: Source) {
       if (!grabber.held) return false;
@@ -310,8 +381,7 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
       status();
     },
     dispose() {
-      offSoak();
-      jug.dispose();
+      bubble.remove();
       character.dispose();
       world.clear();
       disposeTree(scene);

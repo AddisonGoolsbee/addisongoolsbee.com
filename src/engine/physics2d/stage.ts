@@ -311,6 +311,7 @@ export class ParticleField {
   readonly mass: number;
   gravityScale: number;
   hits = 0;
+  live = 0;
   nx = 0;
   ny = 0;
   movers: Mover[] = [];
@@ -373,6 +374,7 @@ export class ParticleField {
   }
 
   free(i: number, ghost = false) {
+    this.live += this.alive[i] ^ 1;
     this.alive[i] = 1;
     this.ghost[i] = ghost ? 1 : 0;
     this.wake(i);
@@ -380,6 +382,7 @@ export class ParticleField {
 
   kill(i: number) {
     if (this.asleep[i]) this.woke.push(i);
+    this.live -= this.alive[i];
     this.alive[i] = 0;
     this.asleep[i] = 0;
   }
@@ -391,6 +394,12 @@ export class ParticleField {
   }
 
   step(dt: number) {
+    if (!this.live) {
+      this.beds.clear();
+      this.woke.length = 0;
+      this.index(dt, false);
+      return;
+    }
     const g = this.gravity();
     const gx = g.x * this.gravityScale;
     const gy = g.y * this.gravityScale;
@@ -439,7 +448,7 @@ export class ParticleField {
     else this.beds.set(key, [i]);
   }
 
-  private index(dt: number) {
+  private index(dt: number, cells = true) {
     const r = this.radius;
     this.solids.clear();
     this.movers = [];
@@ -449,7 +458,8 @@ export class ParticleField {
       if (!(b.collisionFilter.category & this.mask) || !(b.collisionFilter.mask & LAYERS.particle) || h.layer === "particle") continue;
       seen.add(b.id);
       const { min, max } = b.bounds;
-      for (let cx = Math.floor((min.x - r) / CELL); cx <= Math.floor((max.x + r) / CELL); cx++)
+      if (cells)
+        for (let cx = Math.floor((min.x - r) / CELL); cx <= Math.floor((max.x + r) / CELL); cx++)
         for (let cy = Math.floor((min.y - r) / CELL); cy <= Math.floor((max.y + r) / CELL); cy++) {
           const key = cellKey(cx, cy);
           const list = this.solids.get(key);

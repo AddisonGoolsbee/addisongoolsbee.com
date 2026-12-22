@@ -6,6 +6,7 @@ import { color, faceted, hash, paint, rock, toon, withOutline } from "../../engi
 import { cardAspect, cardFonts, cardTexture, type CardShape } from "../moon/scene/card";
 import { BEACONS, buildExterior } from "../station/exterior";
 import { halo, orient, shaded, type Kit } from "./kit/art";
+import { buildFarPlanet } from "../../features/neighbor/far/sight";
 import { BERRY, RING } from "./layout";
 import { CARD, PERIGEE } from "./sky";
 
@@ -144,6 +145,7 @@ export function* growSights(kit: Kit, shape: CardShape) {
   const parts = [station, bio, fruit, ring(kit)];
   const group = new Group();
   for (const p of parts) group.add(p.group);
+  group.add(buildFarPlanet("galaxy"));
   return {
     group,
     card: bio.group,

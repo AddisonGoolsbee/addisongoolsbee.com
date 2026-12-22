@@ -2,14 +2,14 @@ import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { currentLooks, hideMoves, showMoves, type Move } from "../../secrets/look";
 import { meter, type Change } from "./rate";
 import { beatTheRecord, onClap, speedClapperUnlocked } from "./source";
-import { SPEED_CLAP_GIF, SPEED_CLAPPER, SPEED_CLAPPER_BLURB } from "./constants";
+import { SPEED_CLAPPER, SPEED_CLAPPER_BLURB } from "./constants";
 import { BEAT_THE_RECORD } from "../../trophies/gates";
 import { RESET_EVENT } from "../../secrets/resetEvent";
 
 const BEST_STORE = "clap-best";
 export const OFF_STORE = "speed-clapper-off";
 
-const PERSONA: Move[] = [{ channel: "persona", id: SPEED_CLAPPER, data: { name: "Speed Clapper", blurb: SPEED_CLAPPER_BLURB, portrait: SPEED_CLAP_GIF } }];
+const PERSONA: Move[] = [{ channel: "persona", id: SPEED_CLAPPER, data: { name: "Speed Clapper", blurb: SPEED_CLAPPER_BLURB } }];
 
 const m = meter(Number(localStorage.getItem(BEST_STORE)) || 0);
 const [live, setLive] = createSignal(0);

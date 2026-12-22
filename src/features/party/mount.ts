@@ -3,7 +3,27 @@ import { startConfetti } from "./confetti";
 import { readLook } from "./fromLook";
 import { LEAVE_SECONDS } from "./timeline";
 import type { Look, PartyInput } from "../../secrets/look";
-import type { PartyHandle, PartyProbe } from "./scene";
+import type { PartyGpu, PartyHandle, PartyProbe } from "./scene";
+
+export interface PartyStage {
+  back: HTMLCanvasElement;
+  front: HTMLCanvasElement;
+  gpu?: PartyGpu;
+  dispose(): void;
+}
+
+export function createPartyStage(): PartyStage {
+  const back = document.createElement("canvas");
+  back.dataset.testid = "party-back";
+  back.setAttribute("aria-hidden", "true");
+  back.className = "absolute inset-0 w-full h-full pointer-events-none z-[200]";
+  const front = document.createElement("canvas");
+  front.dataset.testid = "party-front";
+  front.setAttribute("aria-hidden", "true");
+  front.className = "fixed inset-0 w-full h-full pointer-events-none z-[560]";
+  const stage: PartyStage = { back, front, dispose: () => stage.gpu?.dispose() };
+  return stage;
+}
 
 export interface PartyMount {
   leave(done: () => void): void;
@@ -23,15 +43,8 @@ declare global {
   }
 }
 
-export default function mountParty(host: HTMLElement, o: PartyInput): PartyMount {
-  const back = document.createElement("canvas");
-  back.dataset.testid = "party-back";
-  back.setAttribute("aria-hidden", "true");
-  back.className = "absolute inset-0 w-full h-full pointer-events-none z-[200]";
-  const front = document.createElement("canvas");
-  front.dataset.testid = "party-front";
-  front.setAttribute("aria-hidden", "true");
-  front.className = "fixed inset-0 w-full h-full pointer-events-none z-[560]";
+export default function mountParty(host: HTMLElement, o: PartyInput, stage: PartyStage): PartyMount {
+  const { back, front } = stage;
   const sprinkles = document.createElement("canvas");
   sprinkles.dataset.testid = "party-confetti";
   sprinkles.setAttribute("aria-hidden", "true");
@@ -53,9 +66,9 @@ export default function mountParty(host: HTMLElement, o: PartyInput): PartyMount
   let disposeRoot = () => {};
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  void import("./scene").then(async ({ startParty }) => {
+  void import("./scene").then(async ({ createPartyGpu, startParty }) => {
     if (gone) return;
-    const party = startParty({ back, front, plane: () => document.querySelector<HTMLElement>("[data-party-plane]"), reduced });
+    const party = startParty({ gpu: (stage.gpu ??= createPartyGpu(back, front)), plane: () => document.querySelector<HTMLElement>("[data-party-plane]"), reduced });
     handle = party;
     createRoot((dispose) => {
       disposeRoot = dispose;

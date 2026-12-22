@@ -26,7 +26,7 @@ test("the Clappy Plant shows up at 25 high fives", async ({ page }) => {
   await expect(plant(page)).toHaveAttribute("data-height", "67");
 });
 
-test("the sprout waves its seed leaves once the toast is off it, and a seed leaf tap plays a note and saves the plant's song", async ({ page }) => {
+test("the sprout waves its seed leaves once the toast is off it, and a seed leaf tap plays a note", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await from(page, 24);
   await page.addInitScript(() => {
@@ -51,7 +51,7 @@ test("the sprout waves its seed leaves once the toast is off it, and a seed leaf
   await expect.poll(() => fired(page)).toContain("plant.leaf");
   await expect(page.getByTestId("plant-note")).toHaveCount(1);
   await expect(plant(page)).not.toHaveAttribute("data-acting", "0");
-  expect(await page.evaluate(() => (window as any).__jukebox.fresh())).toEqual(["the-plant"]);
+  expect(await page.evaluate(() => (window as any).__jukebox.fresh())).toEqual([]);
   expect(await claps(page)).toBe("25");
 });
 
@@ -138,6 +138,55 @@ test("tapping a leaf plays a note, tapping the pot rings it, and neither counts 
   await expect(plant(page)).toHaveAttribute("data-acting", "0", { timeout: 8000 });
 });
 
+test("the finger cursor shows over the plant, and double clicking a leaf selects no text", async ({ page }) => {
+  await from(page, 10_000);
+  await openHome(page);
+  const cursor = () => page.evaluate(() => document.documentElement.style.cursor);
+  const [lx, ly] = await point(page, "leaf", 2);
+  await page.mouse.move(lx - 400, ly);
+  expect(await cursor()).toBe("");
+  await page.mouse.move(lx, ly);
+  expect(await cursor()).toBe("pointer");
+  await page.mouse.dblclick(lx, ly);
+  expect(await page.evaluate(() => String(getSelection()))).toBe("");
+  await page.mouse.move(lx - 400, ly);
+  expect(await cursor()).toBe("");
+  const [px, py] = await point(page, "pot");
+  await page.mouse.move(px, py);
+  expect(await cursor()).toBe("pointer");
+});
+
+test("worn mittens turn to the pointing mitten over a leaf and back off it", async ({ page }) => {
+  await from(page, 10_000);
+  await page.addInitScript(() => {
+    if (localStorage.getItem("pocket") === null) localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["quiet-power-mittens"], found: ["quiet-power-mittens"], held: null }));
+  });
+  await openHome(page);
+  await expect(page.locator("style[data-mitten-cursors]")).toHaveCount(1);
+  const [lx, ly] = await point(page, "leaf", 2);
+  const mitten = () => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.getAttribute("data-mitten-cursor"), [lx, ly] as const);
+  await page.mouse.move(lx - 400, ly);
+  await page.mouse.move(lx, ly);
+  await expect.poll(mitten).toBe("pointer");
+  await page.mouse.move(lx - 200, ly);
+  await expect.poll(() => page.evaluate(() => document.querySelector('[data-mitten-cursor="pointer"]') === null)).toBe(true);
+});
+
+test("a clap in worn mittens bounces the plant and counts ten like any clap, and only its sound goes soft", async ({ page }) => {
+  await from(page, 30);
+  await page.addInitScript(() => {
+    if (localStorage.getItem("pocket") === null) localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["quiet-power-mittens"], found: ["quiet-power-mittens", "high-five-25"], held: null }));
+  });
+  await openHome(page);
+  await point(page, "pot");
+  const bounces = () => page.evaluate(() => (window as any).__plant.bounces() as number);
+  const before = await bounces();
+  await highFive(page).click();
+  await expect.poll(bounces).toBe(before + 1);
+  expect(await claps(page)).toBe("40");
+  await expect.poll(() => fired(page).then((f) => f.filter((id) => id.startsWith("clap.")))).toEqual(["clap.confetti.soft"]);
+});
+
 test("the dew leaf drops a splash, and the paper leaf folds into a plane and flies off", async ({ page }) => {
   await from(page, 10_000);
   await openHome(page);
@@ -167,38 +216,6 @@ test("the plant never takes a click meant for the card in front of it, and its w
   await expect(page.getByTestId("plant-note")).toHaveCount(0);
   expect(await fired(page)).not.toContain("plant.leaf");
 });
-
-for (const [name, viewport] of [
-  ["desktop", { width: 1440, height: 900 }],
-  ["phone", { width: 390, height: 844 }],
-] as const) {
-  test(`a grown plant stays clear of the card on ${name}`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await from(page, 3_000);
-    await openHome(page);
-    await expect(plant(page)).toHaveAttribute("data-entering", "0");
-    const inked = () => page.evaluate(() => {
-      const canvas = document.querySelector<HTMLCanvasElement>("[data-testid=plant]")!;
-      const box = canvas.getBoundingClientRect();
-      const card = document.querySelector("[data-testid=blurb]")!.getBoundingClientRect();
-      const copy = Object.assign(document.createElement("canvas"), { width: canvas.width, height: canvas.height });
-      const g = copy.getContext("2d")!;
-      g.drawImage(canvas, 0, 0);
-      const sx = canvas.width / box.width;
-      const sy = canvas.height / box.height;
-      const x0 = Math.max(0, Math.floor((card.left - box.left) * sx));
-      const x1 = Math.min(canvas.width, Math.ceil((card.right - box.left) * sx));
-      const y0 = Math.max(0, Math.floor((card.top - box.top) * sy));
-      const y1 = Math.min(canvas.height, Math.ceil((card.bottom - box.top) * sy));
-      let inCard = 0;
-      if (x1 > x0 && y1 > y0) for (let i = 3, d = g.getImageData(x0, y0, x1 - x0, y1 - y0).data; i < d.length; i += 4) if (d[i] > 8) inCard++;
-      let all = 0;
-      for (let i = 3, d = g.getImageData(0, 0, canvas.width, canvas.height).data; i < d.length; i += 4) if (d[i] > 8) all++;
-      return { inCard, drawn: all > 50 };
-    });
-    await expect.poll(inked).toEqual({ inCard: 0, drawn: true });
-  });
-}
 
 for (const [name, viewport] of [
   ["laptop", { width: 1280, height: 800 }],

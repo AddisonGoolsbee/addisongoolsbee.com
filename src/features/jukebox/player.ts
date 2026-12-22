@@ -18,13 +18,15 @@ let current: Current | null = null;
 
 export async function playSong(id: string) {
   stopSong();
+  const s = song(id);
   const ctx = unlockAudio();
   const out = ctx.createGain();
+  out.gain.value = 10 ** ((s.db ?? 0) / 20);
   out.connect(ctx.ui);
   const mine: Current = { id, out };
   current = mine;
   setNow(id);
-  const track = await song(id).load();
+  const track = await s.load();
   if (current !== mine) return;
   const playing = await track(out);
   if (current !== mine) return void playing.stop();
