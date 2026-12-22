@@ -60,6 +60,8 @@ for (const [width, height] of [
 test("the clap clock counts your presses and keeps your best", async ({ page }) => {
   await clapper(page);
   await openHome(page, "/", "Speed Clapper");
+  await waitForEntrance(page);
+  await highFive(page).scrollIntoViewIfNeeded();
   const box = (await highFive(page).boundingBox())!;
   for (let i = 0; i < 12; i++) {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
