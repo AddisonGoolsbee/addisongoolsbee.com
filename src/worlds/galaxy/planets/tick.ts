@@ -9,7 +9,8 @@ import { CRUMBLE, LODESTONE, TICK, WICK } from "../layout";
 import { darkness } from "./lodestone-lamps";
 import { stud } from "./lodestone-magnet";
 import { framed, gate, offset, plate, slab, type Frame3 } from "./tick-gate";
-import { beckon, trail } from "./tick-trail";
+import { beckon, climbGlow, flare, trail } from "./tick-trail";
+import { TINT } from "../throw";
 
 const c = TICK.center;
 const r = TICK.radius;
@@ -24,7 +25,7 @@ const local = (x: number, y: number, z: number): Frame3 => ({ at: offset(base, x
 const ring = (angle: number, radius: number, y: number) => local(radius * Math.sin(angle), y, radius * Math.cos(angle));
 const ground = (polar: number, az: number) => framed(F.spot(polar, az), F.ey);
 
-export const CLOCK = { half: 1.2, height: 13, round: 0.5, reach: 1.6, gallery: 4.5, galleryHalf: 1.5, plate: 0.8, rim: 0.28 };
+export const CLOCK = { half: 1.2, height: 13, round: 0.5, reach: 1.6, gallery: 4.5, galleryHalf: 1.5, cling: 2.5, plate: 0.8, rim: 0.28 };
 const galleryZ = -(CLOCK.half + CLOCK.galleryHalf);
 
 export const TOWER = {
@@ -93,11 +94,11 @@ export const tick: Planet = {
     const tinies: { body: Body; home: Vector3; lost: number }[] = [];
     const tinyGeo = faceted(new IcosahedronGeometry(0.3, 1));
     const ringGeo = new TorusGeometry(0.46, 0.025, 3, 14);
-    (["seafoam", "gold", "plum"] as const).forEach((tint, i) => {
+    (["seafoam", "berry", "plum"] as const).forEach((tint, i) => {
       const spot = TOWER.tiny[i];
       const view = new Group();
       view.add(new Mesh(tinyGeo, dark.lamp(tint, { glow: 0.3, rim: 0.4 })));
-      const halo = new Mesh(ringGeo, new MeshBasicMaterial({ color: color(tint) }));
+      const halo = new Mesh(ringGeo, new MeshBasicMaterial({ color: color(TINT.held) }));
       halo.rotation.set(Math.PI / 2 + 0.4, 0.3 * i, 0);
       view.add(halo);
       const home = spot.at.clone().addScaledVector(spot.up, 0.32);
@@ -137,7 +138,8 @@ export const tick: Planet = {
 
     const sink = 1.5;
     slab(b, dark, TOWER.top, [CLOCK.half * 2, CLOCK.height + sink, CLOCK.half * 2], "dusk", "tick-tower");
-    slab(b, dark, TOWER.gallery, [CLOCK.galleryHalf * 2, 0.5, CLOCK.galleryHalf * 2], "lagoon-deep", "tick-gallery");
+    const ledgeHalf = new Vector3(CLOCK.galleryHalf, 0.25, CLOCK.galleryHalf);
+    slab(b, dark, TOWER.gallery, [ledgeHalf.x * 2, ledgeHalf.y * 2, ledgeHalf.z * 2], "lagoon-deep", "tick-gallery");
     const wall = b.zone(
       zone.box(offset(base, 0, (CLOCK.height - sink) / 2, 0), new Vector3(CLOCK.half, (CLOCK.height + sink) / 2, CLOCK.half), {
         g: G,
@@ -149,8 +151,22 @@ export const tick: Planet = {
         on: false,
       }),
     );
+    const ledge = b.zone(
+      zone.box(TOWER.gallery.at.clone().addScaledVector(TOWER.gallery.up, -ledgeHalf.y), ledgeHalf, {
+        g: G * CLOCK.cling,
+        range: CLOCK.reach,
+        round: CLOCK.round,
+        quaternion: base.q.clone(),
+        priority: 1,
+        name: "tick-ledge",
+        on: false,
+      }),
+    );
     const weigh = plate(b, dark, TOWER.wallPlate, CLOCK.plate, CLOCK.rim, "gold");
-    b.throwTarget({ at: TOWER.wallPlate.at.clone(), up: TOWER.wallPlate.up.clone(), radius: CLOCK.plate - 0.3 });
+    b.throwTarget({ at: TOWER.wallPlate.at.clone(), up: TOWER.wallPlate.up.clone(), radius: CLOCK.plate - 0.3, weighed: () => weigh.holds(bodies) });
+    const flash = flare(b, TOWER.wallPlate, CLOCK.plate + 0.35, "gold");
+    const glow = climbGlow(b, base, CLOCK.half, CLOCK.height, "gold");
+    let resting = false;
     const cue = beckon(b, TOWER.wallPlate, CLOCK.plate, 4, "gold");
     const wallGate = gate(b, dark, {
       window: TOWER.window.wall,
@@ -159,8 +175,22 @@ export const tick: Planet = {
       rings: [{ at: TOWER.wallPlate.at, up: TOWER.wallPlate.up, radius: 1.2 }, { at: TOWER.top.at, up: TOWER.top.up, radius: 1.0 }],
       held: () => weigh.pressed(bodies, b.character.feet),
     });
+    const galleryInv = TOWER.gallery.q.clone().invert();
+    const onGallery = (p: Vector3) => {
+      const l = p.clone().sub(TOWER.gallery.at).applyQuaternion(galleryInv);
+      return Math.abs(l.x) < CLOCK.galleryHalf + 0.3 && Math.abs(l.z) < CLOCK.galleryHalf + 0.3 && l.y > -0.3 && l.y < 2;
+    };
     b.step(() => {
       wall.on = wallGate.open;
+      glow.set(wall.on);
+      const now = weigh.holds(bodies);
+      if (now && !resting) {
+        flash.fire();
+        b.note("tick:gallery");
+        b.note("orrery:chime");
+      }
+      resting = now;
+      ledge.on = wall.on && (b.character.up.dot(axis) < 0.5 || onGallery(b.character.feet));
     });
 
     const face = new Group();
@@ -222,6 +252,6 @@ export const tick: Planet = {
       practiceGate.close();
       wallGate.close();
     });
-    b.status(() => ({ tickStairs: stairs.open, tickStep: practiceGate.open, tickWall: wallGate.open }));
+    b.status(() => ({ tickStairs: stairs.open, tickStep: practiceGate.open, tickWall: wallGate.open, tickHeld: resting, tickFlash: flash.lit, tickGlow: glow.on }));
   },
 };

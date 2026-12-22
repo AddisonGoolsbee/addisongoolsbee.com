@@ -49,15 +49,26 @@ test("blink: it shivers as it nears the edge of the view, and after it jumps a f
     const look = (await g.seen()) as unknown as { look: { pitch: number } };
     return { yaw: (Math.atan2(w.right, w.ahead) * 180) / Math.PI, pitch: (Math.atan2(w.above, Math.hypot(w.ahead, w.right)) * 180) / Math.PI - look.look.pitch };
   };
-  const sign = { yaw: 1, pitch: 1 };
-  for (let i = 0; i < 6; i++) {
+  const turnBy = async (yaw: number, pitch: number) => {
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(yaw), Math.abs(pitch)) / 30));
+    for (let i = 0; i < n; i++) {
+      await play.look(yaw / n, pitch / n, 0);
+      await g.game(1 / 60);
+    }
+    await g.game(1 / 30);
+  };
+  const fixed = await blinkNow();
+  const a0 = await aim(fixed);
+  await turnBy(5, 5);
+  const a1 = await aim(fixed);
+  const swing = (d: number) => ((((d + 540) % 360) + 360) % 360) - 180;
+  const sign = { yaw: swing(a1.yaw - a0.yaw) < 0 ? 1 : -1, pitch: a1.pitch - a0.pitch < 0 ? 1 : -1 };
+  const until = (await g.seen()).t + 4;
+  for (;;) {
     const a = await aim();
     if (Math.abs(a.yaw) < 3 && Math.abs(a.pitch) < 3) break;
-    await play.look(sign.yaw * a.yaw, sign.pitch * a.pitch, 300);
-    await play.sleep(150);
-    const b = await aim();
-    if (Math.abs(b.yaw) > Math.abs(a.yaw) && Math.abs(a.yaw) > 3) sign.yaw = -sign.yaw;
-    if (Math.abs(b.pitch) > Math.abs(a.pitch) && Math.abs(a.pitch) > 3) sign.pitch = -sign.pitch;
+    if ((await g.seen()).t > until) break;
+    await turnBy(sign.yaw * a.yaw, sign.pitch * a.pitch);
   }
   const before = await hops();
   console.log("blink at screen x", Math.round((await onScreen(await blinkNow()))[0]), "hops", before);

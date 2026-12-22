@@ -178,7 +178,7 @@ const rim = (scene: THREE.Scene) => {
   let ring = 0;
   scene.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (m.material instanceof THREE.MeshLambertMaterial && m.parent?.children.some((c) => (c as THREE.Mesh).geometry?.type === "RingGeometry")) red = m.material.emissive.r;
+    if (m.material instanceof THREE.MeshLambertMaterial && m.parent?.children.some((c) => (c as THREE.Mesh).geometry?.type === "RingGeometry" && ((c as THREE.Mesh).geometry as THREE.RingGeometry).parameters.innerRadius === 0.285)) red = m.material.emissive.r;
     if (m.geometry?.type === "RingGeometry" && (m.geometry as THREE.RingGeometry).parameters.innerRadius === 0.285) ring = (m.material as THREE.MeshBasicMaterial).opacity;
   });
   return Math.min(red / 0.8, ring);
@@ -447,6 +447,108 @@ describe("an under refusal points at the valve wheel", () => {
       }
       expect(moved).toBeGreaterThanOrEqual(12);
       expect(Math.abs(r.view.jolt)).toBeLessThan(0.01);
+    });
+  }
+});
+
+const dialOf = (scene: THREE.Scene) => {
+  let dial: THREE.Object3D | null = null;
+  scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.geometry?.type === "BoxGeometry" && (m.geometry as THREE.BoxGeometry).parameters.width === 0.035) dial = m.parent;
+  });
+  return dial!;
+};
+
+const ringsOf = (o: THREE.Object3D) => o.children.filter((c) => (c as THREE.Mesh).geometry?.type === "RingGeometry") as THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[];
+
+const STANCE = { eye: new THREE.Vector3(0.3, 1.62, 0.45), at: new THREE.Vector3(1.36, 1.84, 0.63) };
+
+describe("the lever dial mirrors the airlock gauge", () => {
+  it("draws the band from 0.94 to 1.13 in teal, the same sweep as the gauge's band", () => {
+    const r = room();
+    const dial = dialOf(r.scene);
+    const teal = ringsOf(dial).filter((m) => m.material.color.getHexString() === "2fc6b3" && m.material.opacity === 1);
+    expect(teal).toHaveLength(1);
+    const gauge = ringsOf(r.scene.getObjectByProperty("type", "Group")!.children.find((c) => ringsOf(c).some((m) => m.geometry.parameters.innerRadius === 0.285))!);
+    const band = gauge.find((m) => m.material.color.getHexString() === "3dffe0")!;
+    expect(BAND).toEqual([0.94, 1.13]);
+    expect(teal[0].geometry.parameters.thetaStart).toBeCloseTo(band.geometry.parameters.thetaStart, 9);
+    expect(teal[0].geometry.parameters.thetaLength).toBeCloseTo(band.geometry.parameters.thetaLength, 9);
+  });
+
+  it("a refused pull on a room stuck under the band flashes the dial blue with its needle below the band, then clears", () => {
+    const r = room();
+    r.set(0.85, 0);
+    for (let t = 0; t < 3; t += 1 / 60) r.view.update(1 / 60, t);
+    expect(r.view.model.state).toBe("stuck");
+    expect(r.view.dial.flash).toBe(0);
+    expect(r.view.dial.reads).toBeCloseTo(0.85, 2);
+    expect(r.view.dial.reads).toBeLessThan(BAND[0]);
+    r.tapLever();
+    let flashed = 0;
+    let below = 0;
+    for (let f = 0; f < 120; f++) {
+      r.view.update(1 / 60, 3 + f / 60);
+      if (r.view.dial.flash > 0.5) flashed++;
+      if (r.view.dial.reads < BAND[0]) below++;
+    }
+    expect(flashed).toBeGreaterThan(60);
+    expect(below).toBe(120);
+    const halo = dialOf(r.scene).children.find((c) => (c as THREE.Sprite).isSprite) as THREE.Sprite;
+    expect(halo.material.color.getHexString()).toBe("4da3ff");
+    for (let t = 0; t < 2; t += 1 / 60) r.view.update(1 / 60, 5 + t);
+    expect(r.view.dial.flash).toBe(0);
+  });
+
+  it("reads in the band once the room is equal", () => {
+    const r = room();
+    r.set(1.0, 0);
+    for (let t = 0; t < 2; t += 1 / 60) r.view.update(1 / 60, t);
+    expect(r.view.dial.reads).toBeGreaterThan(BAND[0]);
+    expect(r.view.dial.reads).toBeLessThan(BAND[1]);
+  });
+
+  for (const [w, h] of [
+    [360, 800],
+    [390, 844],
+    [1280, 800],
+    [1920, 1080],
+  ] as const) {
+    it(`sits in frame and in clear view of the lever from the pull stance at ${w}x${h}, at rest and through the refusal jolt`, () => {
+      const r = room();
+      r.set(0.85, 0);
+      for (let t = 0; t < 1; t += 1 / 60) r.view.update(1 / 60, t);
+      const cam = new THREE.PerspectiveCamera(w / h < 0.8 ? 80 : 70, w / h, 0.05, 100);
+      cam.position.copy(STANCE.eye);
+      cam.lookAt(STANCE.at);
+      cam.updateMatrixWorld();
+      const dial = dialOf(r.scene);
+      const lever = r.target("airlock-lever").meshes;
+      const ray = new THREE.Raycaster();
+      const check = () => {
+        r.scene.updateMatrixWorld(true);
+        for (const [x, y] of [
+          [0, 0],
+          [0.3, 0],
+          [-0.3, 0],
+          [0, 0.3],
+          [0, -0.3],
+        ]) {
+          const p = dial.localToWorld(new THREE.Vector3(x, y, 0.02));
+          const ndc = p.clone().project(cam);
+          expect(Math.abs(ndc.x), `${x},${y} across`).toBeLessThan(0.9);
+          expect(Math.abs(ndc.y), `${x},${y} up`).toBeLessThan(0.9);
+          ray.set(cam.position, p.clone().sub(cam.position).normalize());
+          expect(ray.intersectObjects(lever, true), `${x},${y} behind the lever`).toHaveLength(0);
+        }
+      };
+      check();
+      r.tapLever();
+      for (let t = 0; t < 1.5; t += 1 / 60) {
+        r.view.update(1 / 60, 1 + t);
+        check();
+      }
     });
   }
 });

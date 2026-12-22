@@ -571,6 +571,122 @@ test.describe("vault", () => {
   });
 });
 
+const PLAQUE_SIZES = [[360, 640], [390, 844], [414, 896], [768, 1024], [800, 600], [1024, 768], [1180, 820], [1280, 720], [1280, 800], [1366, 768], [1440, 900], [1536, 864], [1600, 900], [1680, 1050], [1920, 1080], [2560, 1440], [3440, 1440]];
+
+const placed = (page: Page) =>
+  page.evaluate(async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const symbols = window.__vault!.plaqueSymbols();
+    const c = document.querySelector('[data-testid="vault-canvas"]')!.getBoundingClientRect();
+    const t = document.querySelector('[data-testid="interact-label"]')!.getBoundingClientRect();
+    const boxes = symbols.map(([x0, y0, x1, y1]) => ({ left: c.left + ((x0 + 1) / 2) * c.width, top: c.top + ((1 - y1) / 2) * c.height, right: c.left + ((x1 + 1) / 2) * c.width, bottom: c.top + ((1 - y0) / 2) * c.height }));
+    const overlap = Math.max(...boxes.map((b) => Math.max(0, Math.min(b.right, t.right) - Math.max(b.left, t.left)) * Math.max(0, Math.min(b.bottom, t.bottom) - Math.max(b.top, t.top))));
+    const low = Math.max(...boxes.map((b) => b.bottom));
+    const left = Math.min(...boxes.map((b) => b.left));
+    const right = Math.max(...boxes.map((b) => b.right));
+    return { overlap, below: Math.round(t.top - low), centre: Math.round(t.left + t.width / 2 - (left + right) / 2), onScreen: t.left >= 0 && t.top >= 0 && t.right <= innerWidth && t.bottom <= innerHeight };
+  });
+
+test("with the pointer locked, the plaque names itself under the plaque, clear of its symbols, and the dial under the crosshair, within reach and not from across the antechamber", async ({ page }) => {
+  test.slow();
+  await openVault(page);
+  await landed(page);
+  await page.mouse.click(640, 400);
+  await expect.poll(() => page.evaluate(() => !!document.pointerLockElement)).toBe(true);
+  const tag = page.getByTestId("interact-label");
+  const look = async (x: number, z: number, id: string) => {
+    await hooks(page, (v, a: { x: number; z: number; id: string }) => {
+      v.teleport(a.x, a.z, 0);
+      v.facePoint(...v.point(a.id));
+    }, { x, z, id });
+  };
+  const plaque = await hooks(page, (v) => v.point("plaque"));
+  for (const [id, x, z] of [["plaque", plaque[0] - 0.8, plaque[2] + 2], ["dial", 0.2, -4.1]] as const) {
+    await look(x, z, id);
+    await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", id);
+    await expect(tag).toHaveText(id === "dial" ? "Dial" : "Plaque");
+    await expect(tag).toHaveCSS("opacity", "1");
+  }
+  const vp = page.viewportSize()!;
+  const dial = (await tag.boundingBox())!;
+  expect(Math.max(Math.abs(dial.x + dial.width / 2 - vp.width / 2), Math.abs(dial.y - (vp.height / 2 + 18))), "the dial's name under the crosshair").toBeLessThan(2);
+  await look(1.0, -2.0, "plaque");
+  await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "");
+  await expect(tag).toHaveCSS("opacity", "0");
+  for (const [spot, dx, dz] of [["2.2 m", -0.8, 2], ["1 m", 0, 1], ["1.6 m from the side", -1.31, 0.92]] as const)
+    for (const [width, height] of PLAQUE_SIZES) {
+      await page.setViewportSize({ width, height });
+      await look(plaque[0] + dx, plaque[2] + dz, "plaque");
+      await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "plaque");
+      await expect(tag).toHaveCSS("opacity", "1");
+      let last = "";
+      await expect.poll(async () => last === (last = JSON.stringify(await placed(page))), { message: `${spot} ${width}x${height} the name and the plaque settle at the new size` }).toBe(true);
+      const at: Awaited<ReturnType<typeof placed>> = JSON.parse(last);
+      expect(at.below, `${spot} ${width}x${height} under the plaque's symbols`).toBeGreaterThan(0);
+      expect(at.overlap, `${spot} ${width}x${height} clear of the symbols`).toBe(0);
+      expect(Math.abs(at.centre), `${spot} ${width}x${height} centred under the plaque`).toBeLessThan(width * 0.05);
+      expect(at.onScreen, `${spot} ${width}x${height} on screen`).toBe(true);
+    }
+});
+
+test("the plaque's name holds steady while the crosshair stays on the plaque within reach, walking up to it head on or from the side", async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openVault(page);
+  await landed(page);
+  await page.mouse.click(640, 400);
+  await expect.poll(() => page.evaluate(() => !!document.pointerLockElement)).toBe(true);
+  const plaque = await hooks(page, (v) => v.point("plaque"));
+  for (const [way, dx, dz, u, w] of [["head on", 0, 1, 0, 0], ["from the side, at the top right corner", -0.7, 0.7, 0.22, 0.3], ["steeply from the side", -0.9, 0.42, 0, -0.2]] as const) {
+    const aim = [plaque[0] + u, plaque[1] + w, plaque[2]];
+    await hooks(page, (v, a: { x: number; z: number; p: number[] }) => {
+      v.teleport(a.x, a.z, 0);
+      v.facePoint(a.p[0], a.p[1], a.p[2]);
+    }, { x: plaque[0] + dx * 3.2, z: plaque[2] + dz * 3.2, p: aim });
+    await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "");
+    await page.evaluate((p) => {
+      const w = window as unknown as { __steady: { hover: string; over: number; onScreen: boolean }[]; __steer: boolean };
+      w.__steady = [];
+      w.__steer = true;
+      const loop = () => {
+        if (!w.__steer) return;
+        window.__vault!.facePoint(p[0], p[1], p[2]);
+        const hover = document.querySelector<HTMLElement>('[data-testid="interact"]')!.dataset.hover ?? "";
+        const c = document.querySelector('[data-testid="vault-canvas"]')!.getBoundingClientRect();
+        const t = document.querySelector('[data-testid="interact-label"]')!.getBoundingClientRect();
+        const over = Math.max(
+          ...window.__vault!.plaqueSymbols().map(([x0, y0, x1, y1]) => {
+            const across = Math.min(c.left + ((x1 + 1) / 2) * c.width, t.right) - Math.max(c.left + ((x0 + 1) / 2) * c.width, t.left);
+            const down = Math.min(c.top + ((1 - y0) / 2) * c.height, t.bottom) - Math.max(c.top + ((1 - y1) / 2) * c.height, t.top);
+            return Math.max(0, across) * Math.max(0, down);
+          }),
+        );
+        const onScreen = t.top >= 0 && t.bottom <= innerHeight && t.left >= 0 && t.right <= innerWidth;
+        w.__steady.push({ hover, over, onScreen });
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    }, aim);
+    for (let step = 0; step < 14; step++) {
+      await page.keyboard.down("KeyW");
+      await page.waitForTimeout(140);
+      await page.keyboard.up("KeyW");
+      await page.waitForTimeout(140);
+    }
+    const seen = await page.evaluate(() => {
+      const w = window as unknown as { __steady: { hover: string; over: number; onScreen: boolean }[]; __steer: boolean };
+      w.__steer = false;
+      return w.__steady;
+    });
+    const first = seen.findIndex((s) => s.hover === "plaque");
+    expect(first, `${way}: the name shows once in reach`).toBeGreaterThan(0);
+    const after = seen.slice(first + 2);
+    expect(after.filter((s) => s.hover !== "plaque").length, `${way}: frames the name dropped with the crosshair on the plaque`).toBe(0);
+    expect(after.filter((s) => s.over > 0).length, `${way}: frames the name sat over the symbols`).toBe(0);
+    expect(after.filter((s) => !s.onScreen).length, `${way}: frames the name left the screen`).toBe(0);
+  }
+});
+
 test.describe("vault on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

@@ -7,6 +7,11 @@ import type { Kit } from "./art";
 
 export type RegionId = "hub" | "sprig" | "hoop" | "inkwell" | "locket" | "open" | "hidden";
 
+export interface Watch {
+  at: Vector3;
+  ahead: Vector3;
+}
+
 export interface Spot {
   at: Vector3;
   up: Vector3;
@@ -121,11 +126,12 @@ export interface Builder {
   bouncy(body: Body, boost: number | Hop): void;
   place(id: string): void;
   step(fn: (f: Frame) => void): void;
-  frame(fn: (dt: number, t: number) => void): void;
+  frame(fn: (dt: number, t: number, eye: Vector3) => void): void;
   sky(fn: (on: boolean) => void): void;
   reset(fn: () => void): void;
   status(fn: () => Record<string, string | number | boolean>): void;
   ghost(fn: () => boolean): void;
+  watch(fn: () => Watch | null): void;
   pound(fn: (point: Vector3, ground: Body | null) => void): void;
   note(event: string): void;
   lit(id: string): boolean;

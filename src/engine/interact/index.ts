@@ -1,4 +1,4 @@
-import { Plane, Raycaster, Vector2, Vector3, type Camera, type Intersection, type Material, type Object3D } from "three";
+import { Box3, Plane, Raycaster, Vector2, Vector3, type BufferGeometry, type Camera, type Intersection, type Material, type Object3D, type Ray } from "three";
 import { handUse, inHand } from "../hand";
 import { LOOK, createCrosshair, onJump, onStick, takeTouch, typing, type Look } from "../look";
 import { REACH } from "../reach";
@@ -25,15 +25,24 @@ export interface Target {
   within?: () => boolean;
   thin?: boolean;
   assist?: number;
+  nameUnder?: boolean;
 }
 
 export interface InteractOptions {
   root: HTMLElement;
   surface: HTMLElement;
   camera: Camera;
+  view?: Camera;
   look: Look;
   intercept?: (source: Source) => boolean;
   quietCapture?: () => boolean;
+  sight?: (ray: Ray) => number;
+  offer?: () => Offer | null;
+}
+
+export interface Offer {
+  id: string;
+  screen: Vector2;
 }
 
 export type Source = "click" | "tap" | "key";
@@ -45,6 +54,8 @@ const STEEP = 0.35;
 const EDGE_ON = { from: 0.02, to: 0.15 };
 const CIRCLE = { stride: 0.05, still: 0.004, reverse: 1.2, blend: 0.6 };
 const THIN_PICK = 0.05;
+
+const NAME_ROOM = 44;
 
 const isThin = (object: Object3D) => {
   const o = object as Object3D & { isLine?: boolean; isPoints?: boolean; isSprite?: boolean };
@@ -79,6 +90,7 @@ export function createInteract(o: InteractOptions) {
   const before = new Vector2();
   let hovered: Target | null = null;
   let point: Vector3 | null = null;
+  let assisted = false;
 
   const layer = document.createElement("div");
   layer.className = "absolute inset-0 pointer-events-none overflow-hidden";
@@ -124,11 +136,24 @@ export function createInteract(o: InteractOptions) {
     return pickAt(ndc.set(centered ? 0 : o.look.aim.x, centered ? 0 : o.look.aim.y));
   };
 
+  let near: Vector2 | null = null;
+  const bumped = (): { target: Target; point: Vector3; assisted?: boolean } | null => {
+    near = null;
+    if (o.look.input !== "touch" || o.look.centered) return null;
+    const offer = o.offer?.();
+    const t = offer ? targets.get(offer.id) : undefined;
+    if (!offer || !t || !offered(t)) return null;
+    near = offer.screen;
+    return { target: t, point: t.object.getWorldPosition(new Vector3()) };
+  };
+
   const sight = new Raycaster();
   const centre = new Vector3();
-  const pickAt = (at: Vector2, assist = true): { target: Target; point: Vector3 } | null => {
+  const pickAt = (at: Vector2, assist = true): { target: Target; point: Vector3; assisted?: boolean } | null => {
     ray.setFromCamera(at, o.camera);
-    ray.far = REACH;
+    const depth = o.sight?.(ray.ray) ?? 0;
+    if (at.x === 0 && at.y === 0) ray.ray.origin.addScaledVector(ray.ray.direction, depth);
+    ray.far = at.x === 0 && at.y === 0 ? REACH : REACH + depth;
     const live = [...targets.values()].filter(offered);
     const owner = (hit: Intersection) => {
       let node: Object3D | null = hit.object;
@@ -147,13 +172,13 @@ export function createInteract(o: InteractOptions) {
       if (solid(hit.object) && !carried(hit.object)) break;
     }
     if (!assist || direct?.target.assist) return direct && { target: direct.target, point: direct.point };
-    let best: { target: Target; point: Vector3 } | null = null;
+    let best: { target: Target; point: Vector3; assisted: boolean } | null = null;
     let score = Infinity;
     for (const t of live) {
       if (!t.assist || !seen(t.object)) continue;
       t.object.getWorldPosition(centre);
       const along = dir.copy(centre).sub(ray.ray.origin).dot(ray.ray.direction);
-      if (along <= 0 || along > REACH + t.assist || (direct && direct.at < along - t.assist)) continue;
+      if (along <= 0 || along > ray.far + t.assist || (direct && direct.at < along - t.assist)) continue;
       const off = ray.ray.distanceToPoint(centre) / t.assist;
       if (off > 1 || off >= score) continue;
       sight.set(ray.ray.origin, dir.copy(centre).sub(ray.ray.origin).normalize());
@@ -161,7 +186,7 @@ export function createInteract(o: InteractOptions) {
       sight.camera = o.camera;
       const block = sight.intersectObjects(roots, true).find((h) => seen(h.object) && !inHand(h.object) && !carried(h.object) && (owner(h) === t || solid(h.object)));
       if (block && owner(block) !== t) continue;
-      best = { target: t, point: centre.clone() };
+      best = { target: t, point: centre.clone(), assisted: true };
       score = off;
     }
     return best ?? (direct && { target: direct.target, point: direct.point });
@@ -354,7 +379,7 @@ export function createInteract(o: InteractOptions) {
       if (onStick(e.pointerId) || tap.id >= 0) return;
       const r = o.surface.getBoundingClientRect();
       o.look.touchAim((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
-      const found = pick();
+      const found = pick() ?? bumped();
       hovered = found?.target ?? null;
       point = found?.point ?? null;
       if (held) return;
@@ -437,10 +462,40 @@ export function createInteract(o: InteractOptions) {
   window.addEventListener("pointercancel", onUp);
   window.addEventListener("blur", drop);
 
-  const placeName = (x: number, y: number) => {
+  const placeName = (x: number, y: number, gap = 18, above = false) => {
     const w = o.surface.clientWidth;
     const h = o.surface.clientHeight;
-    name.style.transform = key.style.transform = `translate(${((x + 1) / 2) * w}px, ${((1 - y) / 2) * h + 18}px) translate(-50%, 0)`;
+    name.style.transform = key.style.transform = `translate(${((x + 1) / 2) * w}px, ${((1 - y) / 2) * h + (above ? -gap : gap)}px) translate(-50%, ${above ? "-100%" : "0"})`;
+  };
+
+  const bounds = new Box3();
+  const part = new Box3();
+  const corner = new Vector3();
+  const under = (object: Object3D, at: Vector3) => {
+    const view = o.view ?? o.camera;
+    bounds.makeEmpty();
+    object.traverse((node) => {
+      const g = (node as Object3D & { geometry?: BufferGeometry }).geometry;
+      if (!g || !seen(node) || !solid(node)) return;
+      if (!g.boundingBox) g.computeBoundingBox();
+      bounds.union(part.copy(g.boundingBox!).applyMatrix4(node.matrixWorld));
+    });
+    if (bounds.isEmpty()) bounds.set(at, at);
+    let left = Infinity;
+    let right = -Infinity;
+    let low = Infinity;
+    let high = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      corner.set(i & 1 ? bounds.max.x : bounds.min.x, i & 2 ? bounds.max.y : bounds.min.y, i & 4 ? bounds.max.z : bounds.min.z).project(view);
+      left = Math.min(left, corner.x);
+      right = Math.max(right, corner.x);
+      low = Math.min(low, corner.y);
+      high = Math.max(high, corner.y);
+    }
+    const x = Math.min(0.9, Math.max(-0.9, (left + right) / 2));
+    const room = (NAME_ROOM * 2) / o.surface.clientHeight;
+    if (low < -1 + room && high < 1 - room) placeName(x, high, 6, true);
+    else placeName(x, Math.max(-0.9, low), 6);
   };
 
   return {
@@ -463,15 +518,18 @@ export function createInteract(o: InteractOptions) {
     update() {
       if (held && (o.look.paused || o.camera.getWorldPosition(hit).distanceTo(held.at) > held.reach)) letGo();
       if (!held) {
-        const found = pick();
+        near = null;
+        const found = pick() ?? bumped();
         hovered = found?.target ?? null;
         point = found?.point ?? null;
-      }
+        assisted = !!found?.assisted;
+      } else near = null;
       layer.dataset.hover = hovered?.id ?? "";
       layer.dataset.grip = held ? "1" : "";
       const touch = o.look.input === "touch" && !o.look.centered;
       if (held || touch) {
         if (held) project(held.at, ndc);
+        else if (near) ndc.copy(near);
         else ndc.set(o.look.aim.x, o.look.aim.y);
         const r = o.surface.getBoundingClientRect();
         crosshair.el.style.translate = `${(ndc.x * r.width) / 2}px ${(-ndc.y * r.height) / 2}px`;
@@ -485,7 +543,9 @@ export function createInteract(o: InteractOptions) {
       if (label) {
         if (name.textContent !== label) name.textContent = label;
         if (keyed && key.textContent !== label) key.textContent = label;
-        if (o.look.centered) placeName(0, 0);
+        if ((assisted || hovered?.nameUnder) && hovered && point) under(hovered.object, point);
+        else if (o.look.centered) placeName(0, 0);
+        else if (near) placeName(ndc.x, ndc.y);
         else placeName(o.look.aim.x, o.look.aim.y);
       }
     },

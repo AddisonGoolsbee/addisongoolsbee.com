@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { Vector3 } from "three";
+import { Color, Mesh, MeshBasicMaterial, ShaderMaterial, TorusGeometry, Vector3 } from "three";
 import { TriMesh, World, createArc, sphere, trace, type Body } from "../../src/engine/physics3d";
-import { THROW, createThrowAim } from "../../src/worlds/galaxy/throw";
-import { flag, run, setup, type S } from "./galaxy-c-kit";
-import { cup, cupTarget, filterFor, holder, horizontal, onPlate, plan, ready, spotOut, step, tinyOf, walkCost } from "./galaxy-throw-kit";
+import { color } from "../../src/engine/style";
+import { THROW, TINT, createArcView, createThrowAim } from "../../src/worlds/galaxy/throw";
+import { flag, run, setup, stand, type S } from "./galaxy-c-kit";
+import { STEPS, cup, cupTarget, filterFor, holder, horizontal, onPlate, plan, point, ready, spotOut, step, tinyOf, walkCost } from "./galaxy-throw-kit";
 
 function firstTouch(s: S, body: Body, seconds: number) {
   const h = s.world.fixed / s.world.substeps;
@@ -25,6 +26,15 @@ function firstTouch(s: S, body: Body, seconds: number) {
   off();
   return at as Vector3 | null;
 }
+
+
+const hsl = (c: Color) => c.getHSL({ h: 0, s: 0, l: 0 });
+const readsGold = (c: Color) => {
+  const { h, s, l } = hsl(c);
+  return h * 360 > 25 && h * 360 < 70 && s > 0.3 && l > 0.3;
+};
+const apart = (a: Color, b: Color) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+const tintOf = (m: unknown) => (m instanceof MeshBasicMaterial ? m.color : (m as ShaderMaterial).uniforms?.uTint?.value as Color | undefined);
 
 describe("throw arc", () => {
   it("predicts where a real throw first touches down, free on the ground and the tower and locked into the cup", () => {
@@ -299,6 +309,112 @@ describe("throw lock on Tick's gallery cup", () => {
     expect(out.filter((o) => o.includes("missed"))).toEqual([]);
   });
 
+  it("never goes gold from behind the tower, where the arc runs through the tower, and every gold throw round the tower lands on the plate", () => {
+    const s = setup();
+    const hand = holder(s);
+    const aim = createThrowAim(s.world, s.character, hand.grabber, cupTarget);
+    ready(s, hand, spotOut(3, 3.53), -6);
+    plan(aim, hand, s);
+    expect(aim.locked).toBeNull();
+    const wrong: string[] = [];
+    let gold = 0;
+    for (const az of [1.6, 2.4, 3.1, 3.9, 4.7])
+      for (const distance of [3, 4, 5])
+        for (const pitch of [-6, 0, 6]) {
+          s.runtime.resetPlanet("tick");
+          const { tiny } = ready(s, hand, spotOut(distance, az), pitch);
+          const v = plan(aim, hand, s);
+          if (!aim.locked) {
+            hand.grabber.release();
+            continue;
+          }
+          gold++;
+          hand.grabber.throw(hand.dir, s.character.up, v);
+          const hit = firstTouch(s, tiny, aim.arc.time + 0.5);
+          if (!hit || !onPlate(hit)) wrong.push(`az ${az} ${distance} m pitch ${pitch}`);
+        }
+    console.log(`gold round the back: ${gold}`);
+    expect(wrong).toEqual([]);
+  });
+
+  it("marks a landing in the cup with a flash ring, a chime and the lit wall, then shows a steady held outline instead of gold until the planet leaves the plate", () => {
+    const s = setup();
+    const hand = holder(s);
+    const aim = createThrowAim(s.world, s.character, hand.grabber, s.runtime.throwTargets);
+    const view = createArcView();
+    const [first, second] = s.world.bodies.filter((b) => b.name === "tiny-planet");
+    ready(s, hand, spotOut(6, 0), 0);
+    const v = plan(aim, hand, s);
+    expect(aim.locked).not.toBeNull();
+    hand.grabber.throw(hand.dir, s.character.up, v);
+    let flashed = false;
+    for (let i = 0; i < 180 && !flag(s, "tickHeld"); i++) run(s, 1 / 60);
+    for (let i = 0; i < 6; i++) {
+      s.runtime.frame(1 / 60, s.character.eye(1));
+      flashed ||= !!flag(s, "tickFlash");
+      run(s, 1 / 60);
+    }
+    expect(onPlate(first.position)).toBe(true);
+    expect(flag(s, "tickHeld")).toBe(true);
+    expect(flashed).toBe(true);
+    expect(s.notes.filter((n) => n === "orrery:chime").length).toBe(1);
+    expect(s.notes).toContain("tick:gallery");
+    expect(flag(s, "tickWall")).toBe(true);
+    expect(flag(s, "tickGlow")).toBe(true);
+
+    stand(s, "tick", spotOut(6, 0), 0.4);
+    point(s, hand, 0, 0);
+    hand.take(second);
+    point(s, hand, 0, 0);
+    plan(aim, hand, s);
+    expect(aim.locked).toBeNull();
+    expect(aim.full).not.toBeNull();
+    view.show(aim);
+    expect(view.group.children.some((o) => o.visible && (o as { scale: Vector3 }).scale.x > 0.5 && (o as { position: Vector3 }).position.distanceTo(cup.at) < 0.1)).toBe(true);
+
+    first.teleport(s.runtime.spotOf("tick").at.clone().addScaledVector(s.character.up, 0.4));
+    run(s, 1 / 60);
+    expect(flag(s, "tickHeld")).toBe(false);
+    for (let i = 0; i < THROW.retry + 2 && !aim.locked; i++) plan(aim, hand, s);
+    expect(aim.full).toBeNull();
+    expect(aim.locked).not.toBeNull();
+    view.dispose();
+  });
+
+  it("never draws a held planet or the held plate outline in the lock gold or the plain white, and edges the landing ring dark so it reads on top", () => {
+    const gold = color(TINT.lock);
+    const plain = color(TINT.plain);
+    expect(readsGold(gold)).toBe(true);
+    const s = setup();
+    const tints: { name: string; c: Color }[] = [];
+    for (const tiny of s.world.bodies.filter((b) => b.name === "tiny-planet"))
+      for (const o of s.world.objectsOf(tiny))
+        o.traverse((m) => {
+          const c = m instanceof Mesh ? tintOf(m.material) : undefined;
+          if (c) tints.push({ name: `tiny ${m.type}`, c });
+        });
+    const view = createArcView();
+    const meshes = view.group.children.filter((o): o is Mesh => o instanceof Mesh);
+    const outline = meshes.find((m) => m.geometry instanceof TorusGeometry && m.geometry.parameters.radius === 1)!;
+    const ring = meshes.find((m) => m.geometry instanceof TorusGeometry && m.geometry.parameters.radius === THROW.ring)!;
+    tints.push({ name: "plate outline", c: (outline.material as MeshBasicMaterial).color });
+    for (const { name, c } of tints) console.log(`${name} #${c.getHexString()} gold gap ${apart(c, gold).toFixed(2)} white gap ${apart(c, plain).toFixed(2)}`);
+    expect(tints.length).toBeGreaterThanOrEqual(7);
+    expect(tints.filter(({ c }) => readsGold(c) || apart(c, gold) < 0.5).map(({ name }) => name)).toEqual([]);
+    const halos = tints.filter(({ c }) => c.equals(color(TINT.held)));
+    expect(halos.length).toBeGreaterThanOrEqual(4);
+    expect(apart(color(TINT.held), plain)).toBeGreaterThan(0.5);
+    const edge = ring.children[0] as Mesh;
+    const edgeColor = (edge.material as MeshBasicMaterial).color;
+    expect(edge.renderOrder).toBeLessThan(ring.renderOrder);
+    expect(outline.renderOrder).toBeLessThan(edge.renderOrder);
+    expect((edge.geometry as TorusGeometry).parameters.tube).toBeGreaterThan((ring.geometry as TorusGeometry).parameters.tube);
+    expect(hsl(edgeColor).l).toBeLessThan(0.25);
+    expect(apart(edgeColor, plain)).toBeGreaterThan(1);
+    expect(apart(edgeColor, gold)).toBeGreaterThan(0.8);
+    view.dispose();
+  });
+
   it("keeps a separate lock per held body, so a heavier body never reuses a lighter one's throw", () => {
     const s = setup();
     const hand = holder(s);
@@ -338,10 +454,11 @@ describe("throw lock on Tick's gallery cup", () => {
     expect(tiny.velocity.length()).toBeCloseTo(hand.grabber.speed(tiny), 6);
   });
 
-  it("costs well under a millisecond a frame on average walking toward and away from the cup", () => {
-    const { lines, worst } = walkCost(setup());
+  it("stays under its arc step budget a frame, on average and at the worst frame, walking toward and away from the cup", () => {
+    const { lines, mean, peak } = walkCost(setup());
     console.log(`lock cost walking ${lines.join("; ")}`);
-    expect(worst).toBeLessThan(1);
+    expect(mean).toBeLessThan(STEPS.mean);
+    expect(peak).toBeLessThan(STEPS.peak);
   });
 
   it("registers only Tick's gallery cup as a throw target", () => {

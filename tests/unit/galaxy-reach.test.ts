@@ -1,23 +1,25 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { Group, Vector3 } from "three";
-import { CharacterController, Moves, World, type MoveInput } from "../../src/engine/physics3d";
+import { Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Quaternion, Vector3 } from "three";
+import { color } from "../../src/engine/style";
+import { CharacterController, Moves, World, frameQuaternion, type Body, type MoveInput } from "../../src/engine/physics3d";
 import { Look } from "../../src/engine/look";
 import type { Interact } from "../../src/engine/interact";
 import { createKit } from "../../src/worlds/galaxy/kit/art";
 import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import type { Spot } from "../../src/worlds/galaxy/kit/types";
 import { PLAYER } from "../../src/worlds/galaxy/game";
+import { RIG, createRig } from "../../src/worlds/galaxy/rig";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { HONEY, ruskRoute } from "../../src/worlds/galaxy/planets/rusk";
 import { COURSE, ZONES, deck } from "../../src/worlds/galaxy/planets/gust";
 import { BREATH, breath } from "../../src/worlds/galaxy/planets/gust-wind";
-import { ARCS, BEAT, RING, TILES, ringAt, tileOn } from "../../src/worlds/galaxy/planets/hoop";
+import { ARCS, BEAT, RING, TILES, ringAt, tileFill, tileOn, tileWarn } from "../../src/worlds/galaxy/planets/hoop";
 const MID = (RING.inside + RING.outside) / 2;
 import { toward } from "../../src/worlds/galaxy/kit/place";
 import { CUBE, HOOP, RUSK } from "../../src/worlds/galaxy/layout";
 import { INK, MOONLET, inkRoute } from "../../src/worlds/galaxy/planets/inkwell";
-import { ARRIVE, BOTTOM, LANE_CELLS, ONWARD, armAt, laneSpot, DIE, PILLAR, PILLAR_AT, SWEEP, SWEEPER, TOP, onCube } from "../../src/worlds/galaxy/planets/cube";
+import { ARRIVE, BOTTOM, LANE_CELLS, ONWARD, SAFE_PATH, THORNY, armAt, laneSpot, DIE, PILLAR, PILLAR_AT, SWEEP, SWEEPER, TOP, onCube } from "../../src/worlds/galaxy/planets/cube";
 
 function setup(reduced = false) {
   const world = new World({ gravity: [] });
@@ -26,9 +28,10 @@ function setup(reduced = false) {
   const interact = { register: () => () => undefined } as unknown as Interact;
   const lit = new Set<string>();
   const glints = new Set<string>();
+  const scene = new Group();
   const runtime = createRuntime({
     world,
-    scene: new Group(),
+    scene,
     kit: createKit(),
     reduced,
     character,
@@ -50,7 +53,7 @@ function setup(reduced = false) {
     onPiece: () => undefined,
     onDie: () => undefined,
   });
-  return { world, character, moves, runtime, lit, glints };
+  return { world, character, moves, runtime, lit, glints, scene };
 }
 
 type S = ReturnType<typeof setup>;
@@ -307,6 +310,30 @@ describe("the cube", () => {
     expect(count(s)).toBe(1);
   });
 
+  it("shows a pressed pad as a gold cap standing above its rim", () => {
+    const s = setup();
+    stand(s, s.runtime.spotOf("cube"));
+    const pad = onCube(ARRIVE, 1.8, 1.4);
+    expect(go(s, { to: pad.at, near: 0.3 })).toBe(true);
+    expect(count(s)).toBe(1);
+    s.scene.updateMatrixWorld(true);
+    const parts: Mesh[] = [];
+    s.scene.traverse((o) => {
+      if (o instanceof Mesh && o.visible && !(o.parent instanceof Mesh) && o.getWorldPosition(new Vector3()).distanceTo(pad.at) < 0.3) parts.push(o);
+    });
+    const top = (m: Mesh) => {
+      const p = m.geometry.getAttribute("position");
+      let most = -Infinity;
+      for (let i = 0; i < p.count; i++) most = Math.max(most, new Vector3().fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).sub(pad.at).dot(pad.up));
+      return most;
+    };
+    const cap = parts.find((m) => m.material instanceof MeshBasicMaterial)!;
+    const rim = parts.find((m) => m !== cap)!;
+    expect(parts).toHaveLength(2);
+    expect((cap.material as MeshBasicMaterial).color.getHex()).toBe(color("gold").getHex());
+    expect(top(cap) - top(rim)).toBeGreaterThan(0.02);
+  });
+
   it("needs a high jump onto the tower, where a plain jump falls short", () => {
     const top = (high: boolean) => {
       const s = setup();
@@ -391,6 +418,39 @@ describe("the cube", () => {
     expect(s.character.up.dot(TOP)).toBeGreaterThan(0.9);
   });
 
+  it("swings the camera up over the teal pillar instead of into the gnome when you back up to it, and leaves it alone on open floor", () => {
+    const hidden: string[] = [];
+    const swung: string[] = [];
+    const X = new Vector3(1, 0, 0);
+    const Yaxis = new Vector3(0, 1, 0);
+    for (const d of [0.35, 0.6, 1, 3])
+      for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+        const s = setup();
+        stand(s, onCube(TOP, PILLAR_AT[0] + a * (PILLAR.side / 2 + d), PILLAR_AT[1] + c * (PILLAR.side / 2 + d)));
+        run(s, 0.3);
+        const look = new Look();
+        look.pitchRange = [-1.2, 1.0];
+        const camera = new PerspectiveCamera(62, 1.6, 0.05, 500);
+        const rig = createRig(camera, s.character, s.world, look);
+        const mine = (b: Body) => b !== s.character.body && b !== s.character.legs;
+        for (let yaw = 0; yaw < 360; yaw += 15)
+          for (const pitch of [-1.2, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 1.0]) {
+            look.set((yaw * Math.PI) / 180, pitch);
+            rig.update(1 / 60, { alpha: 1, fov: 62, flying: false, sprinting: false, reduced: false, snap: true });
+            for (let i = 0; i < 30; i++) rig.update(1 / 60, { alpha: 1, fov: 62, flying: false, sprinting: false, reduced: false });
+            const eye = s.character.eye(1, new Vector3());
+            const at = `d ${d} side ${a},${c} yaw ${yaw} pitch ${pitch}`;
+            const ndc = eye.clone().project(camera);
+            const inside = s.world.clearance(camera.position, RIG.ball - 0.05, mine, new Vector3()).distanceTo(camera.position) > 1e-4;
+            if (camera.position.distanceTo(eye) <= RIG.hide || Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1 || inside) hidden.push(`${at}: ${camera.position.distanceTo(eye).toFixed(2)} m from the eye`);
+            const plain = frameQuaternion(s.character.up, s.character.forward).multiply(new Quaternion().setFromAxisAngle(Yaxis, look.yaw)).multiply(new Quaternion().setFromAxisAngle(X, pitch));
+            if (d === 3 && camera.quaternion.angleTo(plain) > 0.01) swung.push(at);
+          }
+      }
+    expect(hidden).toEqual([]);
+    expect(swung).toEqual([]);
+  });
+
   it("threads the thorn lane to its switch, which sinks the thorns, and pricks you if you cut across", () => {
     const cut = setup();
     stand(cut, laneSpot(LANE_CELLS[0][0], LANE_CELLS[0][1]));
@@ -402,6 +462,43 @@ describe("the cube", () => {
     expect(count(s)).toBe(1);
     expect(go(s, { to: laneSpot(4, 4).at, seconds: 3 }), "the pressed switch sinks the thorns").toBe(true);
     expect(s.runtime.dying).toBe(false);
+  });
+
+  it("lets you walk off the arrival face over its plain edges and along the seafoam path, while the thorn edge pricks", () => {
+    const cross = (n: Vector3, from: [number, number], to: [number, number]) => {
+      const s = setup();
+      stand(s, onCube(ARRIVE, ...from));
+      const ok = go(s, { to: onCube(n, ...to).at, near: 0.3, seconds: 6 });
+      run(s, 1);
+      return { ok, dead: s.runtime.dying || s.runtime.deathReason !== "", on: s.character.up.dot(n) > 0.9 };
+    };
+    expect(cross(TOP, [3.5, 0], [3, 0]), "over the top edge").toEqual({ ok: true, dead: false, on: true });
+    expect(cross(BOTTOM, [-3.5, 0], [3, 0]), "over the bottom edge").toEqual({ ok: true, dead: false, on: true });
+    expect(cross(THORNY, [0, -3.5], [0, 3]), "over the thorn edge").toMatchObject({ ok: false, dead: true });
+    const s = setup();
+    stand(s, s.runtime.spotOf("cube"));
+    for (const [n, a, c] of SAFE_PATH) expect(go(s, { to: onCube(n, a, c).at, near: 0.3 }), `path tile ${a},${c}`).toBe(true);
+    run(s, 1);
+    expect(s.runtime.deathReason).toBe("");
+    expect(s.character.up.dot(TOP)).toBeGreaterThan(0.9);
+  });
+
+  it("lights a tally lamp by the arrival and puts out a pad's beam for each pad pressed", () => {
+    const s = setup();
+    stand(s, s.runtime.spotOf("cube"));
+    const gold = color("gold").getHex();
+    const lit = () => s.scene.getObjectByName("cube-tally-lamps")!.children.map((m) => ((m as Mesh).material as MeshBasicMaterial).color.getHex() === gold);
+    const beams = () => {
+      const out: boolean[] = [];
+      s.scene.traverse((o) => o.name === "cube-beam" && out.push(o.visible));
+      return out;
+    };
+    expect(lit()).toEqual([false, false, false, false, false, false]);
+    expect(beams()).toEqual([true, true, true, true, true, true]);
+    expect(go(s, { to: onCube(ARRIVE, 1.8, 1.4).at, near: 0.3 })).toBe(true);
+    expect(count(s)).toBe(1);
+    expect(lit()).toEqual([true, false, false, false, false, false]);
+    expect(beams().filter((v) => v).length).toBe(5);
   });
 
   it("keeps the cage lamp locked until every switch is down", () => {
@@ -490,6 +587,111 @@ describe("hoop", () => {
     s.runtime.land(ringAt(t0.angle, t0.r));
     expect(wait(s, () => s.runtime.dying, BEAT.period)).toBe(true);
     expect(s.runtime.deathReason).toMatch(/^hoop:gap/);
+  });
+
+  it("fills a tile in right before it goes solid, for as long as a full jump is in the air, and a full jump taken while it fills lands on it", () => {
+    const s = setup();
+    const t0 = TILES[0];
+    const at = ringAt(t0.angle, t0.r).at;
+    const air = (hold: number) => {
+      start(s, "hoop", ringAt(0.84, MID));
+      run(s, 0.5);
+      let left = -1;
+      for (let i = 0; i < 200; i++) {
+        tick(s, { ...idle, jump: i < hold });
+        if (left < 0 && !s.character.grounded) left = i;
+        if (left >= 0 && i > left + 3 && s.character.grounded) return i - left;
+      }
+      return -1;
+    };
+    const cut = air(27);
+    const full = air(90);
+    const frame = (input: MoveInput = idle) => {
+      tick(s, input);
+      s.runtime.frame(1 / 60, new Vector3());
+    };
+    start(s, "hoop", ringAt(0.5, MID));
+    s.scene.updateMatrixWorld(true);
+    const parts: Mesh[] = [];
+    s.scene.traverse((o) => {
+      if (o instanceof Mesh && !(o.parent instanceof Mesh) && o.getWorldPosition(new Vector3()).distanceTo(at) < 0.3) parts.push(o);
+    });
+    const fill = parts.find((m) => m.material instanceof MeshBasicMaterial && m.material.transparent && m.material.color.getHex() !== color("starlight").getHex())!;
+    const solid = () => s.world.bodies.some((b) => b.name === "hoop-tile" && b.position.distanceTo(at) < 0.3);
+    const runs: number[] = [];
+    let n = 0;
+    for (let i = 0; i < 60 * BEAT.period * 3; i++) {
+      frame();
+      if (fill.visible) {
+        expect(solid()).toBe(false);
+        if (n === 0 && i === 0) n = -Infinity;
+        n++;
+        continue;
+      }
+      if (n > 0) {
+        expect(solid(), "the filling look gives way to solid").toBe(true);
+        runs.push(n);
+      }
+      n = 0;
+    }
+    expect(runs.length).toBeGreaterThanOrEqual(2);
+    for (const r of runs) {
+      expect(r).toBeGreaterThanOrEqual(cut);
+      expect(r).toBeLessThanOrEqual(full);
+    }
+    for (const late of [false, true]) {
+      start(s, "hoop", ringAt(0.84, MID));
+      for (let i = 0; i < 60 * BEAT.period * 2 && !(fill.visible && (!late || tileFill(t0.group, s.runtime.t + 1 / 60) === null)); i++) frame();
+      expect(fill.visible).toBe(true);
+      let landed = false;
+      for (let i = 0; i < 180 && !landed && !s.runtime.dying; i++) {
+        face(s, at);
+        frame({ ...idle, z: off(s, at) > 0.5 ? 1 : 0, jump: i < 90 });
+        landed = i > 5 && s.character.grounded;
+      }
+      expect(s.character.ground?.body?.name, late ? "jumped as it finished filling" : "jumped as it started filling").toBe("hoop-tile");
+      run(s, 0.3);
+      expect(s.runtime.dying).toBe(false);
+    }
+  });
+
+  it("warns before a tile fades in reduced motion with a steady look unlike solid or filling, and keeps the flicker in full motion", () => {
+    const t0 = TILES[0];
+    const at = ringAt(t0.angle, t0.r).at;
+    const phase = (t: number) => (tileWarn(t0.group, t) ? "warn" : tileOn(t0.group, t) ? "steady" : tileFill(t0.group, t) !== null ? "fill" : "gone");
+    const looks = (reduced: boolean) => {
+      const s = setup(reduced);
+      start(s, "hoop", ringAt(0.5, MID));
+      s.scene.updateMatrixWorld(true);
+      const parts: Mesh[] = [];
+      s.scene.traverse((o) => {
+        if (o instanceof Mesh && !(o.parent instanceof Mesh) && o.getWorldPosition(new Vector3()).distanceTo(at) < 0.3) parts.push(o);
+      });
+      const look = () =>
+        parts
+          .filter((m) => m.visible)
+          .map((m) => `${(m.material as MeshBasicMaterial).color.getHex()}:${(m.material as MeshBasicMaterial).opacity}`)
+          .sort()
+          .join(",");
+      const seen: Record<string, Set<string>> = { steady: new Set(), warn: new Set(), fill: new Set(), gone: new Set() };
+      for (let i = 0; i < 60 * BEAT.period * 2; i++) {
+        tick(s);
+        s.runtime.frame(1 / 60, new Vector3());
+        const t = s.runtime.t;
+        if (phase(t - 1 / 60) === phase(t) && phase(t + 1 / 60) === phase(t)) seen[phase(t)].add(look());
+      }
+      return seen;
+    };
+    const calm = looks(true);
+    expect(calm.steady.size).toBe(1);
+    expect(calm.warn.size, "one steady warning look, no motion").toBe(1);
+    const [warn] = [...calm.warn];
+    expect(warn).not.toBe([...calm.steady][0]);
+    expect(warn).not.toBe("");
+    expect(calm.fill.has(warn), "the warning isn't the filling look").toBe(false);
+    const full = looks(false);
+    const [steady] = [...full.steady];
+    expect([...full.warn].sort()).toEqual(["", steady].sort());
   });
 
   it("hops the beat tiles in time to the far landing", () => {

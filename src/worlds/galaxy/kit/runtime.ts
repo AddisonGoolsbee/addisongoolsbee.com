@@ -7,15 +7,16 @@ import { disposeTree } from "../../../engine/style";
 import { pocket } from "../../../pocket";
 import { beaconMesh, bloomMesh, glintMesh, orient, type Kit } from "./art";
 import { JUMP_CUE, jumpCue } from "./cues-jump";
-import type { Beacon, Bloom, Builder, Checkpoint, Frame, Glint, Hazard, Hop, Piece, Planet, Spot } from "./types";
+import type { Beacon, Bloom, Builder, Checkpoint, Frame, Glint, Hazard, Hop, Piece, Planet, Spot, Watch } from "./types";
 
 export const LOST = 1.4;
 export const FAR = 420;
 export const ON_BLOOM = 0.95;
 export const OFF_BLOOM = ON_BLOOM + 0.3;
+export const BUMP = { hold: 2 };
 const SETTLE = 2.5;
 const TOUCH = 1.05;
-export const JUG_ASSIST = 1.3;
+export const JUG_ASSIST = 1.7;
 
 export interface RuntimeOptions {
   world: World;
@@ -69,12 +70,13 @@ export function* buildRuntime(o: RuntimeOptions) {
   const throwTargets: (ThrowTarget & { planet: string })[] = [];
   const pieces: (Piece & { finished: boolean })[] = [];
   const steps: { planet: string; fn: (f: Frame) => void }[] = [];
-  const frames: ((dt: number, t: number) => void)[] = [];
+  const frames: ((dt: number, t: number, eye: Vector3) => void)[] = [];
   const skies: ((on: boolean) => void)[] = [];
   let skyOn = false;
   const resets = new Map<string, (() => void)[]>();
   const statuses: (() => Record<string, string | number | boolean>)[] = [];
   const ghosts: (() => boolean)[] = [];
+  const watches: (() => Watch | null)[] = [];
   const pounds: ((point: Vector3, ground: Body | null) => void)[] = [];
   const litListeners: ((id: string) => void)[] = [];
   const bouncy = new Map<Body, number | Hop>();
@@ -86,6 +88,8 @@ export function* buildRuntime(o: RuntimeOptions) {
   const byId = new Map(o.planets.map((p) => [p.id, p]));
 
   let t = 0;
+  const looseIds = new Map<Body, string>();
+  let bump: { body: Body; at: number } | null = null;
   let current = "space";
   let last = o.planets[0].id;
   let checkpoint: Record<string, string> = {};
@@ -201,6 +205,7 @@ export function* buildRuntime(o: RuntimeOptions) {
         return jug;
       },
       loose(body, object, label) {
+        looseIds.set(body, `${planet.id}:${label}-${body.id}`);
         offs.push(o.interact.register({ id: `${planet.id}:${label}-${body.id}`, label, object, assist: 0.7, enabled: () => !body.held, within: () => o.reaches(body), act: () => o.grab(body) }));
       },
       target(tg: Target) {
@@ -249,6 +254,9 @@ export function* buildRuntime(o: RuntimeOptions) {
       },
       ghost(fn) {
         ghosts.push(fn);
+      },
+      watch(fn) {
+        watches.push(fn);
       },
       pound(fn) {
         pounds.push(fn);
@@ -436,6 +444,10 @@ export function* buildRuntime(o: RuntimeOptions) {
 
   const step = (h: number) => {
     t += h;
+    for (const m of world.contacts(character.body).concat(world.contacts(character.legs))) {
+      const other = m.a === character.body || m.a === character.legs ? m.b : m.a;
+      if (looseIds.has(other)) bump = { body: other, at: t };
+    }
     const p = character.body.position;
     current = ownerAt(p);
     if (current !== "space" && character.grounded) last = current;
@@ -518,7 +530,7 @@ export function* buildRuntime(o: RuntimeOptions) {
   offs.push(world.onStep(step));
 
   const frame = (dt: number, eye: Vector3) => {
-    for (const fn of frames) fn(dt, t);
+    for (const fn of frames) fn(dt, t, eye);
     cueView.show(cue?.pad ?? null, dt, t, eye, o.reduced);
     const spin = o.reduced ? 0 : 1;
     const feet = character.feet;
@@ -582,6 +594,9 @@ export function* buildRuntime(o: RuntimeOptions) {
     get t() {
       return t;
     },
+    bumped() {
+      return bump && t - bump.at < BUMP.hold && !bump.body.held && o.reaches(bump.body) ? { id: looseIds.get(bump.body)!, body: bump.body } : null;
+    },
     get current() {
       return current;
     },
@@ -605,6 +620,13 @@ export function* buildRuntime(o: RuntimeOptions) {
     },
     get ghost() {
       return ghosts.some((fn) => fn());
+    },
+    get watch() {
+      for (const fn of watches) {
+        const w = fn();
+        if (w) return w;
+      }
+      return null;
     },
     get checkpoint() {
       return checkpoint[last] ?? "";

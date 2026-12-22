@@ -81,8 +81,18 @@ function footprint(b: Builder, x: number, z: number, yaw: number, col: THREE.Col
   shape(-0.1, 0.06, 0.045);
 }
 
+const PLAQUE_PX = { w: 384, h: 512 };
+const PLAQUE_SIZE = { w: 0.6, h: 0.8 };
+const rowY = (i: number) => 140 + i * 110;
+
+export function plaqueSymbols(): [number, number, number, number][] {
+  const local = (x: number, y: number) => [(x / PLAQUE_PX.w - 0.5) * PLAQUE_SIZE.w, (0.5 - y / PLAQUE_PX.h) * PLAQUE_SIZE.h];
+  const box = (x0: number, y0: number, x1: number, y1: number) => [...local(x0, y1), ...local(x1, y0)] as [number, number, number, number];
+  return [box(167, 41, 217, 91), ...[0, 1, 2].map((i) => box(27, rowY(i) - 44, 320, rowY(i) + 44))];
+}
+
 function plaqueTexture() {
-  return canvasTexture(384, 512, (g) => {
+  return canvasTexture(PLAQUE_PX.w, PLAQUE_PX.h, (g) => {
     const grad = g.createLinearGradient(0, 0, 384, 512);
     grad.addColorStop(0, "#e3c15f");
     grad.addColorStop(1, "#9c7a2a");
@@ -114,7 +124,7 @@ function plaqueTexture() {
       ["#f3f2ee", (y) => drawEye(g, 150, y), ""],
     ];
     rows.forEach(([tint, icon, mark], i) => {
-      const y = 140 + i * 110;
+      const y = rowY(i);
       g.fillStyle = "rgba(40,28,6,0.55)";
       g.beginPath();
       g.roundRect(70, y - 44, 250, 88, 22);
@@ -393,7 +403,7 @@ export function* buildAntechamber(glowTex: THREE.Texture) {
   const shaft = buildShaft();
   group.add(shaft.group);
 
-  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.8), new THREE.MeshLambertMaterial({ map: plaqueTexture() }));
+  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(PLAQUE_SIZE.w, PLAQUE_SIZE.h), new THREE.MeshLambertMaterial({ map: plaqueTexture() }));
   plaque.position.set(3.38, 1.5, FACE_Z + 0.07);
   const backing = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.84, 0.07), new THREE.MeshLambertMaterial({ color: "#5c4512" }));
   backing.position.set(0, 0, -0.036);

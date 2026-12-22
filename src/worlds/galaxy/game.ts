@@ -1,4 +1,4 @@
-import { Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Scene, Sphere, Vector3, type InstancedMesh, type Object3D } from "three";
+import { Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Scene, Sphere, Vector2, Vector3, type InstancedMesh, type Object3D } from "three";
 import type { Handoff } from "../../engine/handoff";
 import { CharacterController, Grabber, Moves, World, frameQuaternion, solveLaunch, type Body, type MoveInput } from "../../engine/physics3d";
 import { absolute, frameOf, relative, type EdgeId, type Pose, type Relative, type V3 } from "../../engine/portals";
@@ -18,7 +18,7 @@ import { MOON, WICK } from "./layout";
 import { PLANETS } from "./planets";
 import { hiddenPlanets } from "./hidden";
 import { along, pitchAt, turnAt, type Leg } from "./ride";
-import { createRig } from "./rig";
+import { RIG, createRig } from "./rig";
 import { load, loadHere, store, storeHere } from "./save";
 import { growSights } from "./sights";
 import { createSound } from "./sound";
@@ -29,6 +29,7 @@ export const PLAYER = { speed: 5.6, sprint: 1.5, jump: 7.8, air: 0.42 };
 const LAND_TIME = 1.8;
 const BLEND = 1.2;
 const PITCH: [number, number] = [-1.2, 1.0];
+const LANDED = -0.25;
 const SPECK = 4;
 const SPECK_WINDOWED = 8;
 // Flight seconds left when the arrival line fades, so it is gone before the landing sweeps the lighthouse across the screen.
@@ -426,7 +427,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   const place = (dt: number, snap = false) => {
     const portrait = camera.aspect < 1;
     const flying = !!runtime.flying || !!ride || mode === "arrive";
-    rig.update(dt, { alpha: world.alpha, fov: portrait ? 78 : 62, flying, sprinting: character.sprinting, reduced, snap, shoulder: throwing() });
+    rig.update(dt, { alpha: world.alpha, fov: portrait ? 78 : 62, flying, sprinting: character.sprinting, reduced, snap, shoulder: throwing(), watch: mode === "play" && !flying && !runtime.dying ? runtime.watch : null });
     character.eye(world.alpha, eyeAt);
     if (blend >= 0) {
       blend += dt;
@@ -451,8 +452,8 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     aim.updateMatrixWorld();
     throwAim.plan(throwing(), camera.position, aimWith(), aim.position, head, character.up);
     arcView.show(throwAim);
-    avatar.update(dt, world.alpha);
-    avatar.root.visible = camera.position.distanceTo(eyeAt) > (blend >= 0 || homing !== null || shrink !== null ? 2 : 1.1);
+    avatar.update(dt, world.alpha, throwing() ? aimWith() : null);
+    avatar.root.visible = camera.position.distanceTo(eyeAt) > (blend >= 0 || homing !== null || shrink !== null ? 2 : RIG.hide);
     avatar.fade(dt, camera.position, [centre.copy(camera.position).addScaledVector(aimWith(), aim.far), interact.point], runtime.ghost);
     runtime.frame(dt, camera.position);
     sights.update(runtime.t, reduced);
@@ -469,6 +470,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     runtime,
     look,
     camera,
+    scene,
     grabber,
     get mode() {
       return mode;
@@ -504,6 +506,8 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       runtime.clearCheckpoints();
       runtime.resetPlanet(planet);
       runtime.land(runtime.spotOf(planet));
+      look.pitchRange = [...PITCH];
+      look.set(0, LANDED);
       throwAim.reset();
       place(1 / 60, true);
       hud?.started();
@@ -547,7 +551,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       else if (here && runtime.planets.has(here)) {
         runtime.last = here;
         runtime.land(runtime.spotOf(here));
-        look.set(0, -0.25);
+        look.set(0, LANDED);
         mode = "play";
       } else arriveFromMoon();
     }
@@ -594,11 +598,22 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   };
 
   let saveT = 0;
+  const scratch = new Vector3();
   return {
     scene,
     clear: "#05070f",
     aim,
     feet: () => character.feet,
+    sight(ray) {
+      ray.origin.copy(camera.position);
+      return Math.max(0, scratch.subVectors(eyeAt, camera.position).dot(ray.direction));
+    },
+    offer() {
+      const bump = grabber.held ? null : runtime.bumped();
+      if (!bump) return null;
+      scratch.copy(bump.body.position).project(camera);
+      return { id: bump.id, screen: new Vector2(scratch.x, scratch.y) };
+    },
     intercept(source) {
       if (!grabber.held) return false;
       if (source !== "key") throwAim.fire();

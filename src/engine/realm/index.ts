@@ -19,11 +19,12 @@ import {
   Vector4,
   WebGLRenderTarget,
   type ColorRepresentation,
+  type Ray,
   type WebGLRenderer,
 } from "three";
 import type { Navigator } from "@solidjs/router";
 import { dissolve, type Handoff } from "../handoff";
-import { createInteract, type Interact, type Source, type Target } from "../interact";
+import { createInteract, type Interact, type Offer, type Source, type Target } from "../interact";
 import { Controls, Look, bindLook, createTouchControls, type LookBinding, type TouchControls } from "../look";
 import { EDGES, frameOf, placeOn, relative, ROUTES, type EdgeId, type Place as PlaceId, type Pose } from "../portals";
 import { createRenderer, disposeShared, moonlight } from "../style";
@@ -58,6 +59,8 @@ export interface Place {
   after?(): void;
   intercept?(source: Source): boolean;
   quietCapture?: boolean;
+  sight?(ray: Ray): number;
+  offer?(): Offer | null;
   attach?(hud: unknown): void;
   pause?(hidden: boolean): void;
   neighbour?(place: PlaceId, ready: boolean): void;
@@ -260,9 +263,12 @@ function boot(config: RealmConfig, first: PlaceId) {
     root: host,
     surface: canvas,
     camera: eye as PerspectiveCamera,
+    view: eye as PerspectiveCamera,
     look,
     intercept: (source: Source) => !!slots.get(current)?.place?.intercept?.(source),
     quietCapture: () => !!slots.get(current)?.place?.quietCapture,
+    sight: (ray: Ray) => slots.get(current)?.place?.sight?.(ray) ?? 0,
+    offer: () => slots.get(current)?.place?.offer?.() ?? null,
   };
   const interact = createInteract(io);
 
@@ -614,6 +620,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     cam.far = REALM.far;
     cam.updateProjectionMatrix();
     io.camera = slot.place.aim ?? cam;
+    io.view = cam;
     canvas.dataset.testid = `${to}-canvas`;
     slot.place.enter({ kind: "cross", h });
     crossed = true;
@@ -945,6 +952,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     current = id;
     activate(slot, true);
     io.camera = slot.place!.aim ?? slot.ctx.camera;
+    io.view = slot.ctx.camera;
     canvas.dataset.testid = `${id}-canvas`;
     firstRender = true;
     resize();

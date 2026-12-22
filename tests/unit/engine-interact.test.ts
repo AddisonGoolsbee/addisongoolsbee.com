@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BoxGeometry, BufferGeometry, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, PerspectiveCamera, Points, PointsMaterial, Scene, Sprite, SpriteMaterial, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, PerspectiveCamera, Points, PointsMaterial, Scene, Sprite, SpriteMaterial, Vector3, type Ray } from "three";
 import { onHandUse } from "../../src/engine/hand";
 import { createInteract, type Grip, type Interact, type InteractOptions } from "../../src/engine/interact";
 import { Controls, Look, createTouchControls } from "../../src/engine/look";
@@ -54,6 +54,60 @@ afterEach(() => {
 });
 
 describe("interact", () => {
+  it("puts an assisted name under the thing as the view camera sees it, and a direct one under the crosshair", () => {
+    const view = new PerspectiveCamera(70, 1, 0.05, 100);
+    view.position.set(0, 0, 5);
+    view.updateMatrixWorld();
+    const { root, interact, crate } = scene({ view }, new Vector3(0.9, -0.9, -1.5));
+    interact.register({ id: "jug", label: "Water jug", object: crate, assist: 1.5 });
+    interact.update();
+    expect(interact.hovered?.id).toBe("jug");
+    const at = (el: HTMLElement) => el.style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/)!.slice(1).map(Number);
+    const centre = crate.position.clone().project(view);
+    const bottom = crate.position.clone().add(new Vector3(0, -0.15, 0)).project(view);
+    const [x, y] = at(label(root));
+    expect(x).toBeCloseTo(((centre.x + 1) / 2) * SIZE, 0);
+    expect(y).toBeGreaterThan(((1 - bottom.y) / 2) * SIZE);
+    expect(y).toBeLessThan(((1 - bottom.y) / 2) * SIZE + 12);
+    expect(Math.abs(x - SIZE / 2)).toBeGreaterThan(10);
+    const ahead = scene({ view }, new Vector3(0, 0, -2));
+    ahead.interact.register({ id: "crate", label: "Crate", object: ahead.crate });
+    ahead.interact.update();
+    expect(at(label(ahead.root))).toEqual([SIZE / 2, SIZE / 2 + 18]);
+  });
+
+  it("puts a direct name under the thing when the target asks for it, as the view camera sees it", () => {
+    const view = new PerspectiveCamera(70, 1, 0.05, 100);
+    view.position.set(0, 0, 5);
+    view.updateMatrixWorld();
+    const { root, interact, crate } = scene({ view }, new Vector3(0, 0, -2));
+    interact.register({ id: "plaque", label: "Plaque", object: crate, nameUnder: true });
+    interact.update();
+    expect(interact.hovered?.id).toBe("plaque");
+    const at = (el: HTMLElement) => el.style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/)!.slice(1).map(Number);
+    const centre = crate.position.clone().project(view);
+    const bottom = crate.position.clone().add(new Vector3(0, -0.15, 0)).project(view);
+    const [x, y] = at(label(root));
+    expect(x).toBeCloseTo(((centre.x + 1) / 2) * SIZE, 0);
+    expect(y).toBeGreaterThan(((1 - bottom.y) / 2) * SIZE);
+    expect(y).toBeLessThan(((1 - bottom.y) / 2) * SIZE + 12);
+    expect(y).not.toBe(SIZE / 2 + 18);
+    expect(label(root).style.transform).toContain("translate(-50%, 0)");
+  });
+
+  it("puts that name above the thing instead when its bottom edge is below the screen and its top has room", () => {
+    const { root, interact, crate, camera } = scene({}, new Vector3(0, -2.9, -2));
+    crate.scale.set(1, 20, 1);
+    crate.updateMatrixWorld();
+    interact.register({ id: "plaque", label: "Plaque", object: crate, nameUnder: true });
+    interact.update();
+    expect(interact.hovered?.id).toBe("plaque");
+    const top = new Vector3(0, 0.1, -1.85).project(camera);
+    const [, y] = label(root).style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/)!.slice(1).map(Number);
+    expect(label(root).style.transform).toContain("translate(-50%, -100%)");
+    expect(y).toBeCloseTo(((1 - top.y) / 2) * SIZE - 6, 0);
+  });
+
   it("shows only the plain name under the crosshair, and a click acts on release over the same thing", () => {
     const { root, interact, crate, surface, camera } = scene();
     const acted: string[] = [];
@@ -631,6 +685,24 @@ describe("interact", () => {
     expect(b.look.aim.x).toBeGreaterThan(0);
     b.interact.release();
     expect(b.look.aim).toEqual({ x: 0, y: 0 });
+  });
+
+  it("on touch, a tap picks a thing beside the player and nearer than his eye, while the crosshair still starts at the eye", () => {
+    const eye = new Vector3(0, 0, -3);
+    const sight = (r: Ray) => Math.max(0, eye.clone().sub(r.origin).dot(r.direction));
+    const { interact, crate, look, surface, camera } = scene({ sight }, new Vector3(0.8, 0, -1.5));
+    look.locked = false;
+    const acted: string[] = [];
+    interact.register({ id: "crate", label: "Crate", object: crate, act: () => acted.push("crate") });
+    const p = crate.position.clone().project(camera);
+    const [x, y] = [((p.x + 1) / 2) * SIZE, ((1 - p.y) / 2) * SIZE];
+    touch(surface, "pointerdown", x, y, 0);
+    touch(window, "pointerup", x, y, 100);
+    expect(acted).toEqual(["crate"]);
+    const centred = scene({ sight }, new Vector3(0, 0, -2));
+    centred.interact.register({ id: "near", object: centred.crate, act: () => undefined });
+    centred.interact.update();
+    expect(centred.interact.hovered).toBeNull();
   });
 
   it("on touch, shows an aim point and the name under it: at the finger while it is down, at the centre after", () => {

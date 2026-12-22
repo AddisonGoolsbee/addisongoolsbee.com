@@ -1036,6 +1036,12 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
       look.set(Math.atan2(-d.x, -d.z), Math.asin(d.y));
     },
     skipIntro: endIntro,
+    screen(p: number[]) {
+      const q = new THREE.Vector3(p[0], p[1], p[2]).project(camera);
+      const el = ctx.renderer.domElement;
+      return [(q.x * 0.5 + 0.5) * el.clientWidth, (-q.y * 0.5 + 0.5) * el.clientHeight, q.z];
+    },
+    docked: () => (mode === "intro" ? introT >= dock.approach : null),
     view: () => ({ yaw: look.yaw, pitch: look.pitch }),
   feet: () => player.feet.toArray(),
     ids: () => targets.list.map((t) => t.id),
@@ -1043,7 +1049,7 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
     slot: (part: Part) => tinker.slot(part).toArray(),
     labels: () => Object.fromEntries(targets.list.map((t) => [t.id, t.label()])),
     garden: garden.test,
-    state: () => ({ mode, hatch: labHatch.open, collar: collar.open, launch: launchT, crate7: `prop-${crate7.body.id}`, pearlAt: pearl?.position.toArray() ?? null, lever: airlock.model.lever, wheel: airlock.model.wheel, pressure: airlock.model.pressure, cue: airlock.cue, nudge: airlock.nudge, arrows: airlock.arrows, relief: airlock.relief, wheelLit: airlock.wheelLit, jolt: airlock.jolt, venting: airlock.model.relief > 0, asking: hub.asking, uvOn: grid.on.uv, noted: { ...noted }, played: { ...played }, gripping: interact.gripping, holdDist: player.grabber.distance, held: !!player.grabber.held, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, grounded: player.controller.grounded, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake, jugs: jugs.map((j) => ({ fill: +j.fill.toFixed(3), tipped: j.tipped, spilling: j.spilling, blob: j.blob })) }),
+    state: () => ({ mode, hatch: labHatch.open, collar: collar.open, launch: launchT, crate7: `prop-${crate7.body.id}`, pearlAt: pearl?.position.toArray() ?? null, lever: airlock.model.lever, wheel: airlock.model.wheel, pressure: airlock.model.pressure, cue: airlock.cue, nudge: airlock.nudge, arrows: airlock.arrows, relief: airlock.relief, wheelLit: airlock.wheelLit, dial: airlock.dial, jolt: airlock.jolt, venting: airlock.model.relief > 0, asking: hub.asking, uvOn: grid.on.uv, noted: { ...noted }, played: { ...played }, gripping: interact.gripping, holdDist: player.grabber.distance, held: !!player.grabber.held, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, grounded: player.controller.grounded, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake, jugs: jugs.map((j) => ({ fill: +j.fill.toFixed(3), tipped: j.tipped, spilling: j.spilling, blob: j.blob })) }),
     use(id: string) {
       targets.list.find((x) => x.id === id)?.press?.();
     },

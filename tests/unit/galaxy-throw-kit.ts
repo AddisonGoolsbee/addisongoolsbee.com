@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from "three";
-import { Grabber, type Body } from "../../src/engine/physics3d";
+import { Grabber, arcWork, type Body } from "../../src/engine/physics3d";
 import type { Spot } from "../../src/worlds/galaxy/kit/types";
 import { CLOCK, TOWER } from "../../src/worlds/galaxy/planets/tick";
 import { createThrowAim, type ThrowAim } from "../../src/worlds/galaxy/throw";
@@ -99,32 +99,36 @@ export const step = (s: S, hand: ReturnType<typeof holder>, z: number) => {
   hand.sight();
 };
 
+export const STEPS = { mean: 2400, peak: 16000 };
+
 export function walkCost(s: S) {
   const hand = holder(s);
   const aim = createThrowAim(s.world, s.character, hand.grabber, cupTarget);
   const lines: string[] = [];
-  let worst = 0;
+  let mean = 0;
+  let peak = 0;
   for (const [from, z, label] of [
     [9.5, 1, "toward"],
     [3.5, -1, "away"],
   ] as [number, number, string][]) {
     ready(s, hand, spotOut(from, 0), 0);
     plan(aim, hand, s);
-    const times: number[] = [];
+    const steps: number[] = [];
     let gold = 0;
     for (let f = 0; f < 240; f++) {
       const h = horizontal({ at: s.character.feet, up: s.character.up });
       if (z > 0 ? h < 3 : h > 10) break;
       step(s, hand, z);
-      const t0 = performance.now();
+      const before = arcWork.steps;
       plan(aim, hand, s);
-      times.push(performance.now() - t0);
+      steps.push(arcWork.steps - before);
       if (aim.locked) gold++;
     }
-    const avg = times.reduce((a, b) => a + b, 0) / times.length;
-    worst = Math.max(worst, avg);
-    lines.push(`${label}: ${times.length} frames, avg ${avg.toFixed(2)} ms, max ${Math.max(...times).toFixed(2)} ms, gold ${gold}`);
+    const avg = steps.reduce((a, b) => a + b, 0) / steps.length;
+    mean = Math.max(mean, avg);
+    peak = Math.max(peak, ...steps);
+    lines.push(`${label}: ${steps.length} frames, avg ${avg.toFixed(0)} steps, max ${Math.max(...steps)} steps, gold ${gold}`);
     hand.grabber.release();
   }
-  return { lines, worst };
+  return { lines, mean, peak };
 }

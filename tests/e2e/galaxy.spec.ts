@@ -163,15 +163,15 @@ test.describe("the shoal", () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
     test(`"every lamp went out" stays clear of the lighthouse through the fly-in and its fade, above the touch controls`, async ({ page }) => {
-      await watchPlacement(page, LINE, { corners: LIGHTHOUSE });
+      await watchPlacement(page, LINE, { things: { lighthouse: LIGHTHOUSE } });
       await open(page);
       await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
       const line = page.getByText(LINE);
       await expect.poll(() => line.evaluate((p) => Number(getComputedStyle(p.parentElement!).opacity))).toBe(0);
       const seen = await clearSamples(page);
       expect(seen.length, "the line was up for a while").toBeGreaterThan(10);
-      expect(seen.some((s) => s.thing && s.thing[3] > 0 && s.thing[1] < 844), "the lighthouse came on screen while it was up").toBe(true);
-      expect(seen.filter((s) => s.thing && overlaps(s.line, s.thing))).toEqual([]);
+      expect(seen.some((s) => s.things.lighthouse && s.things.lighthouse[3] > 0 && s.things.lighthouse[1] < 844), "the lighthouse came on screen while it was up").toBe(true);
+      expect(seen.filter((s) => s.things.lighthouse && overlaps(s.line, s.things.lighthouse))).toEqual([]);
       expect(seen.some((s) => s.controls.length), "the touch controls were up with it").toBe(true);
       for (const s of seen) for (const c of s.controls) expect(s.line[3], "the line sits above the touch controls").toBeLessThan(c[1]);
     });
@@ -449,6 +449,35 @@ test.describe("the shoal", () => {
       await touch(page, "pointerup", 80, 620, "body");
     });
   });
+
+  for (const size of [
+    { width: 1280, height: 800, touch: false },
+    { width: 390, height: 844, touch: true },
+  ]) {
+    test.describe(`landing on the Cube at ${size.width}x${size.height}`, () => {
+      test.use({ viewport: { width: size.width, height: size.height }, hasTouch: size.touch, isMobile: size.touch });
+
+      test("shows all six tally lamps and the arrival pad with its beam", async ({ page }) => {
+        await open(page);
+        await page.evaluate(() => (window as unknown as { __galaxy: { start(p: string): void } }).__galaxy.start("cube"));
+        const t0 = Number(await stat(page, "t"));
+        await page.waitForFunction((t) => Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset.t) >= t + 1.5, t0, { polling: "raf", timeout: 60_000 });
+        const seen = await page.evaluate(async (path) => {
+          type Probe = { named(n: string): { parts: { at: number[] }[] }[]; inView(p: number[]): { frame: boolean; camera: boolean } };
+          const g = (window as unknown as { __galaxy: Probe }).__galaxy;
+          const mod = await import(/* @vite-ignore */ path);
+          const pad = mod.onCube(mod.ARRIVE, 1.8, 1.4, 0.25).at;
+          const beamTop = pad.clone().addScaledVector(mod.ARRIVE, 3);
+          const view = (p: number[]) => {
+            const v = g.inView(p);
+            return v.frame && v.camera;
+          };
+          return { lamps: g.named("cube-tally-lamps")[0].parts.map((x) => view(x.at)), pad: view(pad.toArray()), beam: view(beamTop.toArray()) };
+        }, "/src/worlds/galaxy/planets/cube.ts");
+        expect(seen).toEqual({ lamps: [true, true, true, true, true, true], pad: true, beam: true });
+      });
+    });
+  }
 
   test("pauses while the tab is hidden", async ({ page }) => {
     await play(page);

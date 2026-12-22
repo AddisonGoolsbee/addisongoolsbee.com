@@ -211,17 +211,30 @@ test("wick: a water jug still picks up and throws", async ({ page, play }) => {
   expect((await data(page)).throwLock).toBe("false");
 });
 
-const yaw = (page: Page) => page.evaluate(() => (window as unknown as { __look: { yaw: number } }).__look.yaw);
+async function stillYaw(page: Page) {
+  const read = () => page.evaluate(() => [(window as unknown as { __look: { yaw: number } }).__look.yaw, Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")?.dataset.frame ?? 0)]);
+  let [last, since] = await read();
+  await expect
+    .poll(
+      async () => {
+        const [y, f] = await read();
+        if (y !== last) [last, since] = [y, f];
+        return f - since;
+      },
+      { message: "the view stops turning for 3 game frames", timeout: 15_000, intervals: [50] },
+    )
+    .toBeGreaterThanOrEqual(3);
+  return last;
+}
 
 test("tick: mouse look turns the view the same while holding a tiny planet as with empty hands", async ({ page, play }) => {
   test.setTimeout(300_000);
   const t = tick(page, play);
   await t.open();
   const turn = async () => {
-    const a = await yaw(page);
+    const a = await stillYaw(page);
     await play.look(20, 0, 200);
-    await play.sleep(150);
-    return (await yaw(page)) - a;
+    return (await stillYaw(page)) - a;
   };
   const empty = await turn();
   await t.pickUp();
@@ -305,9 +318,9 @@ test.describe("on a phone", () => {
       }
     };
     await closeTo(2);
-    const before = await yaw(page);
+    const before = await stillYaw(page);
     await drag(60, 0);
-    const empty = (await yaw(page)) - before;
+    const empty = (await stillYaw(page)) - before;
     await drag(-60, 0);
     let held = "";
     for (const d of [1.4, 1.2, 1.6, 1.0, 1.8, 1.3, 1.5]) {
@@ -320,9 +333,9 @@ test.describe("on a phone", () => {
       if (held) break;
     }
     expect(held).toBe("tiny-planet");
-    const b2 = await yaw(page);
+    const b2 = await stillYaw(page);
     await drag(60, 0);
-    const holding = (await yaw(page)) - b2;
+    const holding = (await stillYaw(page)) - b2;
     console.log(`touch 60 px: empty ${empty.toFixed(4)} rad, holding ${holding.toFixed(4)} rad`);
     expect(Math.abs(holding - empty)).toBeLessThan(1e-3);
     for (let i = 0; i < 60; i++) {

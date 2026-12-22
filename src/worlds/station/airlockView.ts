@@ -12,6 +12,7 @@ const needleAngle = (p: number) => -SWEEP / 2 + (Math.min(MAX_ATM, Math.max(0, p
 const CUE_TIME = 2.6;
 const CUE_FADE = 0.4;
 const HINT = 0.4;
+const DIAL = { scale: 0.28 };
 const NUDGE = { kick: 3.4, stiff: 70, damp: 7, flash: 1.2 };
 const SEAT = { within: 0.3, kick: 0.35, stiff: 160, damp: 14 };
 const JOLT = { kick: 3.2, stiff: 60, damp: 6, rattle: 0.6 };
@@ -179,6 +180,32 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   const leverBase = meshOf(leverBaseB);
   leverBase.position.copy(leverPivot.position);
   group.add(leverBase);
+
+  const dial = new THREE.Group();
+  dial.position.set(1.33, 2.0, 0.42);
+  dial.rotation.y = -Math.PI / 2;
+  dial.scale.setScalar(DIAL.scale);
+  group.add(dial);
+  dial.add(new THREE.Mesh(new THREE.CircleGeometry(0.3, 32), new THREE.MeshBasicMaterial({ color: "#f3f2ee" })));
+  const dialBezelB = new Builder();
+  dialBezelB.tube([0, 0, -0.04], [0, 0, 0.03], 0.33, 24, color("#8e97ad"));
+  dial.add(meshOf(dialBezelB));
+  const dialMarks = [arc(0, MAX_ATM, 0.2, 0.25, "#c8c4b6"), arc(BAND[0], BAND[1], 0.17, 0.27, "#2fc6b3"), arc(RELIEF_AT, MAX_ATM, 0.17, 0.27, "#ff4d6d")];
+  dialMarks.forEach((m, i) => {
+    m.material.opacity = 1;
+    m.position.z = i === 0 ? 0.002 : 0.004;
+  });
+  const dialUnder = arc(0, BAND[0], 0.17, 0.27, "#4da3ff");
+  const dialOver = arc(BAND[1], MAX_ATM, 0.17, 0.27, "#ff1f47");
+  for (const m of [dialUnder, dialOver]) m.position.z = 0.006;
+  dial.add(...dialMarks, dialUnder, dialOver);
+  const dialNeedle = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.24, 0.01), glowMaterial("#ff4d6d"));
+  dialNeedle.geometry.translate(0, 0.1, 0.015);
+  dial.add(dialNeedle);
+  const dialHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: emberTexture(), transparent: true, opacity: 0, depthWrite: false }));
+  dialHalo.scale.setScalar(1.6);
+  dialHalo.position.z = -0.03;
+  dial.add(dialHalo);
 
   const leaves = [-1, 1].map((side) => {
     const b = new Builder();
@@ -397,6 +424,9 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
     get nudge() {
       return nudge.x;
     },
+    get dial() {
+      return { flash: Math.max(dialUnder.material.opacity, dialHalo.material.opacity), reads: ((SWEEP / 2 - dialNeedle.rotation.z) / SWEEP) * MAX_ATM };
+    },
     get wheelLit() {
       return lit;
     },
@@ -459,8 +489,13 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       bandCue.material.opacity = Math.max(high, low * pulse * 0.8);
       overCue.material.opacity = high * (hooks.calm ? 1 : 0.6 + 0.4 * (1 - flash));
       underCue.material.opacity = low * (hooks.calm ? 1 : pulse);
+      dialNeedle.rotation.z = needle.rotation.z;
+      dialUnder.material.opacity = underCue.material.opacity;
+      dialOver.material.opacity = overCue.material.opacity;
       gaugeHalo.material.color.set(high ? "#ff2448" : "#4da3ff");
       gaugeHalo.material.opacity = Math.max(high, low) * (hooks.calm ? 1 : 0.7 + 0.3 * (1 - flash * high));
+      dialHalo.material.color.copy(gaugeHalo.material.color);
+      dialHalo.material.opacity = gaugeHalo.material.opacity;
       const starved = model.state === "stuck" && model.pressure < BAND[0] - EDGE;
       lit = Math.max(loose, low, starved ? HINT : 0);
       const throb = hooks.calm ? 1 : 0.5 + 0.5 * Math.sin(time * (lit > HINT ? 9 : 4));

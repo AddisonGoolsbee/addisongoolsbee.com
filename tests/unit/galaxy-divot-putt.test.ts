@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
-import { Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, type Object3D, Quaternion, Vector3 } from "three";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Box3, Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, type Object3D, Quaternion, Vector3 } from "three";
 import { CharacterController, Moves, World, type MoveInput } from "../../src/engine/physics3d";
 import { Look } from "../../src/engine/look";
 import type { Interact } from "../../src/engine/interact";
@@ -9,11 +9,14 @@ import { ON_BLOOM, createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { rotateDir } from "../../src/worlds/galaxy/kit/place";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
-import { DISC, GATE, boardPad, cupSpot, discLanding, discTee, signSpot, standSpot, underDisc } from "../../src/worlds/galaxy/planets/divot";
-import { DIVOT } from "../../src/worlds/galaxy/layout";
-import { PUTT, createPuttView } from "../../src/worlds/galaxy/planets/divot-putt";
+import { DISC, DISC_MID, GATE, boardPad, cupSpot, discLanding, discTee, signSpot, standSpot, underDisc } from "../../src/worlds/galaxy/planets/divot";
+import { DIVOT, SPRIG } from "../../src/worlds/galaxy/layout";
+import { PUTT, clock, createPuttView } from "../../src/worlds/galaxy/planets/divot-putt";
 import { createArcView } from "../../src/worlds/galaxy/throw";
+import { RIG, watchSeat } from "../../src/worlds/galaxy/rig";
 import { palette } from "../../src/palette";
+import { RADII, pebbleCenters } from "../../src/worlds/galaxy/planets/pebbles";
+import { beside, facing } from "../../src/worlds/galaxy/kit/place";
 
 function setup(steps = 1, pieces: string[] = []) {
   const world = new World({ gravity: [] });
@@ -24,12 +27,22 @@ function setup(steps = 1, pieces: string[] = []) {
   const ball = world.bodies.find((b) => b.name === "divot-ball")!;
   const idle: MoveInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
   const eye = new Vector3();
+  const up = new Vector3();
+  const ahead = new Vector3();
+  const view = { from: null as ((eye: Vector3) => Vector3) | null };
+  const camera = (out: Vector3) => {
+    if (view.from) return view.from(out);
+    const w = runtime.watch;
+    if (!w) return out.copy(character.feet).addScaledVector(character.up, 1.3).addScaledVector(character.heading(ahead), -RIG.distance);
+    world.gravityAt(w.at, up).negate().normalize();
+    return watchSeat(w.at, up, ahead.copy(w.ahead).projectOnPlane(up).normalize(), out);
+  };
   const tick = (i: Partial<MoveInput> = {}, n = 1) => {
     for (let k = 0; k < n; k++) {
       character.input = { ...idle, ...i };
       moves.input(character.input);
       for (let j = 0; j < steps; j++) world.fixedStep();
-      runtime.frame(steps / 60, eye);
+      runtime.frame(steps / 60, camera(eye));
     }
   };
   const status = () => runtime.status();
@@ -48,7 +61,8 @@ function setup(steps = 1, pieces: string[] = []) {
     const line = scene.getObjectByName("putt-line")!;
     return line.visible && (dots().length > 0 || line.children.some((o) => o !== strip() && o.visible));
   };
-  return { world, scene, character, runtime, ball, tick, status, dots, shown, strip };
+  const ring = () => scene.getObjectByName("putt-line")!.children.find((o) => o !== strip())!;
+  return { world, scene, character, runtime, ball, tick, status, dots, shown, strip, ring, eye, view };
 }
 
 type S = ReturnType<typeof setup>;
@@ -99,6 +113,14 @@ const sideways = (s: S, a: number) => {
 };
 
 describe("Divot's putt line", () => {
+  const wall = clock.now;
+  beforeAll(() => {
+    clock.now = () => 0;
+  });
+  afterAll(() => {
+    clock.now = wall;
+  });
+
   it("ends where a putt on open ground stops", () => {
     for (const a of [1.2, -1.6, 3.0]) {
       const s = setup();
@@ -117,6 +139,21 @@ describe("Divot's putt line", () => {
     const r = putt(s);
     expect(r.line).toBe("cup0");
     expect(r.cups).toBe("100");
+  });
+
+  it("forgets the gold line into the first cup once it sinks, so the next putt from the tee shows the ball rolling past the filled cup", () => {
+    const s = setup();
+    aim(s, cupSpot(0).at);
+    expect(putt(s).cups).toBe("100");
+    s.tick({}, 60);
+    s.runtime.land(standSpot());
+    s.tick({}, 60);
+    aim(s, cupSpot(0).at);
+    expect(s.status().divotLine).toBe("rest");
+    const r = putt(s);
+    expect(r.line).toBe("rest");
+    expect(r.cups).toBe("100");
+    expect(r.rest.distanceTo(r.end)).toBeLessThan(0.05);
   });
 
   it("stops at the shut gate where the ball does, and runs into the cup while it is down", () => {
@@ -348,6 +385,83 @@ describe("Divot's putt line", () => {
     }
   });
 
+  it("draws the roll on the ground from the ball and stops it at the planet's horizon, so it never shows through the planet as an arc, from every side of the ball (B091)", () => {
+    const C = DIVOT.center;
+    const hiddenBy = (eye: Vector3, p: Vector3) => {
+      const ray = p.clone().sub(eye);
+      const k = C.clone().sub(eye).dot(ray) / ray.lengthSq();
+      return k > 0 && k < 1 && eye.clone().addScaledVector(ray, k).distanceTo(C) < DIVOT.radius - 0.1;
+    };
+    let cut = 0;
+    for (const side of [0, 90, 180, -90])
+      for (const turn of [0, 90, 180, -90]) {
+        const s = setup();
+        const ball = s.ball.position.clone();
+        const up = ball.clone().sub(C).normalize();
+        const toCup = cupSpot(0).at.sub(ball).projectOnPlane(up).normalize();
+        const at = ball.clone().addScaledVector(rotateDir(toCup, up, (side * Math.PI) / 180), 0.8).sub(C).setLength(DIVOT.radius).add(C);
+        s.runtime.land({ at, up: at.clone().sub(C).normalize() });
+        s.tick({}, 30);
+        const c = s.character;
+        const d = rotateDir(toCup, up, (turn * Math.PI) / 180);
+        c.yaw = Math.atan2(c.forward.clone().cross(d).dot(c.up), c.forward.dot(d));
+        s.tick({}, 30);
+        const heading = c.heading(new Vector3());
+        const across = heading.clone().cross(c.up);
+        const high = c.feet.clone().addScaledVector(up, 40);
+        s.view.from = (e) => e.copy(high);
+        s.tick({}, 2);
+        const whole = s.dots().length;
+        s.view.from = null;
+        s.tick({}, 2);
+        const views: [string, (eye: Vector3) => Vector3][] = [
+          ["watching the ball", (e) => e.copy(s.eye)],
+          ["beside the line", (e) => e.copy(c.feet).addScaledVector(c.up, 2).addScaledVector(across, 5)],
+          ["beside the other side", (e) => e.copy(c.feet).addScaledVector(c.up, 2).addScaledVector(across, -5)],
+          ["behind the gnome", (e) => e.copy(c.feet).addScaledVector(c.up, 1.3).addScaledVector(heading, -RIG.distance)],
+        ];
+        for (const [name, from] of views) {
+          const eye = from(new Vector3());
+          s.view.from = (e) => e.copy(eye);
+          s.tick({}, 2);
+          const pose = `stood at ${side} deg, facing ${turn} deg, seen ${name}`;
+          const dots = s.dots();
+          if (name === "watching the ball") expect(dots.length, pose).toBeGreaterThan(3);
+          if (dots.length) expect(dots[0].distanceTo(ball), pose).toBeLessThan(0.6);
+          for (const p of dots) {
+            expect(p.distanceTo(C) - DIVOT.radius, pose).toBeLessThan(0.1);
+            expect(hiddenBy(eye, p), pose).toBe(false);
+          }
+          if (s.ring().visible) expect(hiddenBy(eye, s.ring().position), pose).toBe(false);
+          if (dots.length < whole) cut++;
+        }
+      }
+    expect(cut, "some beside-ball views see the roll run over the horizon").toBeGreaterThan(0);
+  });
+
+  it("stands a pin flag on Divot tall enough to reach well past its outline from the Pebbles arrival and the pad that flies there, and clear of every cup, tee, pad and the sign", () => {
+    const s = setup();
+    const landmark = s.scene.getObjectByName("divot-landmark")!;
+    s.scene.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(landmark);
+    const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => new Vector3(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z));
+    const tip = corners.reduce((a, b) => (b.distanceTo(DIVOT.center) > a.distanceTo(DIVOT.center) ? b : a));
+    expect(tip.distanceTo(DIVOT.center) - DIVOT.radius).toBeGreaterThan(3.5);
+    const tc = pebbleCenters()[2];
+    const pad = beside(tc, RADII[2], facing(tc, DIVOT.center, 0.6), 1.2);
+    const eye = pad.at.clone().addScaledVector(pad.up, 1.5);
+    const outline = Math.asin(DIVOT.radius / eye.distanceTo(DIVOT.center));
+    const off = tip.clone().sub(eye).angleTo(DIVOT.center.clone().sub(eye));
+    expect(off / outline).toBeGreaterThan(1.4);
+    const home = pebbleCenters()[0];
+    const arrive = beside(home, RADII[0], facing(home, SPRIG.center, 0.5), 1.6);
+    const seen = arrive.at.clone().addScaledVector(arrive.up, 1.5);
+    const reach = tip.clone().sub(seen).angleTo(DIVOT.center.clone().sub(seen)) / Math.asin(DIVOT.radius / seen.distanceTo(DIVOT.center));
+    expect(reach, "the pin reaches nearly three of Divot's radii past its outline seen from the Pebbles arrival").toBeGreaterThan(2.8);
+    const foot = landmark.getWorldPosition(new Vector3());
+    for (const [name, at] of [["tee", standSpot().at], ["cup 1", cupSpot(0).at], ["cup 2", cupSpot(1).at], ["sign", signSpot().at], ["disc pad", boardPad().at], ["under the disc", underDisc().at], ["Pebbles arrival", s.runtime.spotOf("divot:pebbles").at], ["Wick arrival", s.runtime.spotOf("divot:wick").at]] as const) expect(foot.distanceTo(at), name).toBeGreaterThan(4);
+  });
+
   it("fades the gnome while the line is up and lets go when you walk away", () => {
     const s = setup();
     s.tick({}, 30);
@@ -408,6 +522,35 @@ describe("Divot's putt line", () => {
     expect(s.status().divotGold).toBe(1);
   });
 
+  it("once cups 1 and 2 are in, streams gold motes up from the boarding pad, clear of the disc, to above its top, until you stand on it", () => {
+    const s = setup();
+    const lift = s.scene.getObjectByName("divot-lift")!;
+    expect(lift.visible).toBe(false);
+    aim(s, cupSpot(0).at);
+    expect(putt(s).cups).toBe("100");
+    s.runtime.land(standSpot());
+    s.tick({}, 30);
+    aim(s, cupSpot(1).at);
+    aim(s, cupSpot(1).at);
+    warm(s);
+    expect(putt(s, () => s.status().divotLine === "cup1").cups).toBe("110");
+    s.tick({}, 30);
+    expect(lift.visible).toBe(true);
+    const axis = DISC_MID.clone();
+    const motes = lift.children.map((m) => m.getWorldPosition(new Vector3()));
+    const top = DIVOT.radius + DISC.under + 2 * DISC.edge;
+    expect(Math.max(...motes.map((p) => p.clone().sub(DIVOT.center).dot(DISC.up)))).toBeGreaterThan(top);
+    const level = (p: Vector3) => p.clone().sub(DIVOT.center).dot(DISC.up);
+    for (const p of motes.filter((p) => level(p) > top - 2 * DISC.edge - 0.3 && level(p) < top + 0.3)) expect(p.clone().sub(axis).projectOnPlane(DISC.up).length(), "motes beside the disc pass clear of its rim").toBeGreaterThan(DISC.half + 0.3);
+    s.runtime.land(boardPad());
+    s.tick({}, 90);
+    s.tick({ jump: true }, 3);
+    for (let k = 0; k < 600 && !(k > 30 && s.character.grounded && !s.runtime.flying); k++) s.tick();
+    expect(s.character.up.dot(DISC.up)).toBeGreaterThan(0.99);
+    expect(s.character.feet.distanceTo(s.ball.position)).toBeLessThan(1.6);
+    expect(lift.visible).toBe(false);
+  });
+
   it("flies you from the gold pad beside the disc onto its top by the tee, and a double jump there keeps you on top", () => {
     const s = setup();
     const c = s.character;
@@ -425,6 +568,35 @@ describe("Divot's putt line", () => {
     for (let k = 0; k < 300 && !(k > 30 && c.grounded); k++) s.tick();
     expect(c.up.dot(DISC.up)).toBeGreaterThan(0.99);
     expect(c.feet.distanceTo(discLanding().at)).toBeLessThan(0.6);
+  });
+
+  it("keeps the gated cup's gold at a held aim from the tee on a device that takes 0.08 ms a solver step", () => {
+    const step = World.prototype.fixedStep;
+    let now = 0;
+    clock.now = () => now;
+    World.prototype.fixedStep = function (this: World) {
+      now += 0.08;
+      return step.call(this);
+    };
+    try {
+      for (const a of [-6, -3, 0, 3]) {
+        const s = setup();
+        const up = s.ball.position.clone().sub(DIVOT.center).normalize();
+        const toCup = cupSpot(1).at.sub(s.ball.position).projectOnPlane(up).normalize();
+        aim(s, s.ball.position.clone().add(rotateDir(toCup, up, (a * Math.PI) / 180)));
+        const cycle = Math.round(GATE.period * 60);
+        s.tick({}, cycle + 22);
+        let gold = 0;
+        for (let k = 0; k < 2 * cycle; k++) {
+          s.tick();
+          if (s.status().divotLine === "cup1") gold++;
+        }
+        expect(gold / (2 * cycle), `aim ${a} deg`).toBeGreaterThan(0.28);
+      }
+    } finally {
+      World.prototype.fixedStep = step;
+      clock.now = () => 0;
+    }
   });
 
   it("keeps each frame's line solve inside its step budget and averages a small share of it while you sweep the aim or hold it on the gated cup", () => {

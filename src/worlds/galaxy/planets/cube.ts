@@ -1,4 +1,5 @@
-import { Box3, BoxGeometry, CylinderGeometry, Group, Mesh, OctahedronGeometry, Quaternion, Vector3 } from "three";
+import { AdditiveBlending, Box3, BoxGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, OctahedronGeometry, Quaternion, Vector3, type Object3D } from "three";
+import { color } from "../../../engine/style";
 import { box, convexGeometry, zone, type Zone } from "../../../engine/physics3d";
 import { pocket } from "../../../pocket";
 import { registerSky } from "../../../pocket/sky";
@@ -16,6 +17,10 @@ export const SWEEP = { hub: 1.1, high: 1, reach: 4.7, beam: 0.36, lift: 0.3, per
 export const DIE = { half: 1.3, round: 0.5, range: 1.6, gap: 5.8, orbit: 2, period: 8 };
 export const CAGE = { half: 1.3, high: 2.6 };
 export const LANE = { step: 1 };
+export const TALLY = { at: [1.2, 2.6] as [number, number], post: 0.9, model: 0.8, lamp: 0.19, gap: 0.42 };
+export const BEAM = { high: 7, radius: 0.07, opacity: 0.4 };
+export const ARRIVAL: [number, number] = [0.6, -2.6];
+export const FACING: [number, number] = [3, 2];
 
 export function faceToward(d: Vector3, skip: Vector3[] = []) {
   let best = AXES[0].clone();
@@ -39,6 +44,13 @@ export const TOP = faceToward(Y, [ARRIVE, ONWARD]);
 export const BOTTOM = TOP.clone().negate();
 export const SWEEPER = faceToward(new Vector3(0, 0, 1), [ARRIVE, ONWARD, TOP, BOTTOM]);
 export const THORNY = SWEEPER.clone().negate();
+export const SAFE_PATH: [Vector3, number, number][] = [
+  [ARRIVE, 2.9, 1.4],
+  [ARRIVE, 3.8, 1.4],
+  [ARRIVE, 4.65, 1.4],
+  [TOP, 4.4, -1.4],
+  [TOP, 3.5, -1.4],
+];
 
 export const onCube = (n: Vector3, a = 0, b = 0, h = 0): Spot => {
   const { u, v } = axesOf(n);
@@ -175,6 +187,56 @@ function die(b: Builder) {
   return { body, object: group, field };
 }
 
+function beamOver(b: Builder, spot: Spot, parent?: Object3D) {
+  const beam = new Mesh(new CylinderGeometry(BEAM.radius, BEAM.radius, BEAM.high, 6).translate(0, BEAM.high / 2, 0), new MeshBasicMaterial({ color: color("plum"), transparent: true, opacity: BEAM.opacity, blending: AdditiveBlending, depthWrite: false }));
+  beam.name = "cube-beam";
+  orient(beam, spot);
+  if (parent) parent.add(beam);
+  else b.add(beam);
+  return beam;
+}
+
+function tally(b: Builder, pads: Spot[]) {
+  const base = onCube(ARRIVE, ...TALLY.at);
+  b.still(box(0.24, TALLY.post, 0.24), lift(base, TALLY.post / 2).at, frame(ARRIVE), { name: "cube-tally" });
+  const post = shaded(b.kit, new CylinderGeometry(0.1, 0.16, TALLY.post, 6).translate(0, TALLY.post / 2, 0), "dusk", 0.05);
+  orient(post, base);
+  const k = TALLY.model / (CUBE.half * 2);
+  const mid = lift(base, TALLY.post + TALLY.model / 2 + 0.05).at;
+  const model = new Group();
+  model.position.copy(mid);
+  model.add(shaded(b.kit, new BoxGeometry(TALLY.model, TALLY.model, TALLY.model), "cream", 0.06));
+  const dots = pads.map((p) => {
+    const m = new Mesh(new CylinderGeometry(0.07, 0.07, 0.03, 8), b.kit.glow("plum"));
+    const at = p.at.clone().sub(CUBE.center).multiplyScalar(k);
+    orient(m, { at, up: p.up }, 0.01);
+    model.add(m);
+    return m;
+  });
+  const lamps: Mesh[] = [];
+  const row = new Group();
+  row.name = "cube-tally-lamps";
+  const lampGeo = new OctahedronGeometry(TALLY.lamp, 0);
+  const across = onCube(ARRIVE, ...FACING).at.sub(onCube(ARRIVE, ...ARRIVAL).at).cross(ARRIVE).normalize();
+  for (let i = 0; i < pads.length; i++) {
+    const m = new Mesh(lampGeo, b.kit.glow("plum"));
+    m.position.copy(mid).addScaledVector(ARRIVE, TALLY.model / 2 + 0.32).addScaledVector(across, (i - (pads.length - 1) / 2) * TALLY.gap);
+    lamps.push(m);
+    row.add(m);
+  }
+  b.add(post, model, row);
+  return { model, dots, lamps, k };
+}
+
+function safePath(b: Builder) {
+  const geo = new BoxGeometry(0.7, 0.03, 0.7);
+  for (const [i, t] of SAFE_PATH.map(([n, a, c]) => onCube(n, a, c)).entries()) {
+    const m = new Mesh(geo, b.kit.glow("seafoam"));
+    orient(m, t, 0.015, i * 0.3);
+    b.add(m);
+  }
+}
+
 export const cube: Planet = {
   id: "cube",
   name: "The Cube",
@@ -209,11 +271,11 @@ export const cube: Planet = {
       cage.add(m);
     }
     cage.add(shaded(b.kit, new CylinderGeometry(CAGE.half + 0.15, CAGE.half + 0.15, 0.16, 12).translate(0, CAGE.high, 0), "dusk", 0.05));
-    const lampGeo = new OctahedronGeometry(0.16, 0);
+    const lampGeo = new OctahedronGeometry(0.3, 0);
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      const m = new Mesh(lampGeo, b.kit.glow("night"));
-      m.position.set(Math.cos(a) * (CAGE.half + 0.15), CAGE.high + 0.25, Math.sin(a) * (CAGE.half + 0.15));
+      const m = new Mesh(lampGeo, b.kit.glow("plum"));
+      m.position.set(Math.cos(a) * (CAGE.half + 0.15), CAGE.high + 0.4, Math.sin(a) * (CAGE.half + 0.15));
       lamps.push(m);
       cage.add(m);
     }
@@ -224,8 +286,19 @@ export const cube: Planet = {
     let lower = open ? 1 : 0;
     yield;
 
+    const pads: Spot[] = [];
+    const beams: Mesh[] = [];
+    let board: ReturnType<typeof tally> | null = null;
     const count = () => switches.filter((s) => s.pressed).length;
-    const show = () => lamps.forEach((m, i) => (m.material = b.kit.glow(open || i < count() ? "gold" : "night")));
+    const show = () => {
+      const lit = (i: number) => (open || i < count() ? "gold" : "plum");
+      lamps.forEach((m, i) => (m.material = b.kit.glow(lit(i))));
+      board?.lamps.forEach((m, i) => (m.material = b.kit.glow(lit(i))));
+      switches.forEach((s, i) => {
+        if (board) board.dots[i].material = b.kit.glow(open || s.pressed ? "gold" : "plum");
+        beams[i].visible = !open && !s.pressed;
+      });
+    };
     const press = () => {
       show();
       if (open || count() < switches.length) return;
@@ -233,9 +306,14 @@ export const cube: Planet = {
       b.world.remove(cageBody);
       b.note("cube:open");
     };
-    const add = (s: Spot) => switches.push(plate(b, s, press));
+    const add = (s: Spot) => {
+      switches.push(plate(b, s, press));
+      pads.push(s);
+      beams.push(beamOver(b, s));
+    };
 
-    b.arrival(b.spot("wick", onCube(ARRIVE, 0.6, -2.6)));
+    b.arrival(b.spot("wick", onCube(ARRIVE, ...ARRIVAL)), onCube(ARRIVE, ...FACING).at);
+    safePath(b);
     b.bloom({ id: "cube-home", pad: onCube(ARRIVE, -2.6, 2.6), to: "wick:cube", tint: "seafoam" });
     b.jug(onCube(ARRIVE, -3.4, -3.2), 0.5, true);
     add(onCube(ARRIVE, 1.8, 1.4));
@@ -250,6 +328,8 @@ export const cube: Planet = {
     const bed = thorns(b, beds, LANE.step / 2, b.kit.lit, () => lane.pressed);
     const lane = plate(b, laneSpot(0, 0), press);
     switches.push(lane);
+    pads.push(laneSpot(0, 0));
+    beams.push(beamOver(b, laneSpot(0, 0)));
     let sunk = 0;
     b.frame((dt) => {
       sunk += ((lane.pressed ? 1 : 0) - sunk) * Math.min(1, dt * 3);
@@ -266,7 +346,19 @@ export const cube: Planet = {
     yield;
     const carrier = die(b);
     mine.push(carrier.field);
-    switches.push(plate(b, { at: TOP.clone().multiplyScalar(DIE.half), up: TOP.clone() }, press, { size: 1, carrier }));
+    const diePad = { at: TOP.clone().multiplyScalar(DIE.half), up: TOP.clone() };
+    switches.push(plate(b, diePad, press, { size: 1, carrier }));
+    beams.push(beamOver(b, diePad, carrier.object));
+    board = tally(b, [...pads, { at: dieCenter(0).addScaledVector(TOP, DIE.half), up: TOP.clone() }]);
+    const tiny = shaded(b.kit, new BoxGeometry(DIE.half * 2 * board.k, DIE.half * 2 * board.k, DIE.half * 2 * board.k), "gold", 0.05, false);
+    board.model.add(tiny);
+    const dieDot = board.dots[5];
+    const at = new Vector3();
+    b.step(({ t }) => {
+      dieCenter(t, at).sub(CUBE.center).multiplyScalar(board!.k);
+      tiny.position.copy(at);
+      dieDot.position.copy(at).addScaledVector(TOP, DIE.half * board!.k + 0.01);
+    });
     b.glint(onCube(TOP, PILLAR_AT[0], PILLAR_AT[1], PILLAR.high + 2.9));
     show();
 

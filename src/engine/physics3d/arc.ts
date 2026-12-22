@@ -7,6 +7,7 @@ import type { TriMesh } from "./terrain";
 import type { World } from "./world";
 
 export const ARC = { seconds: 2, samples: 30 };
+export const arcWork = { steps: 0 };
 
 export interface Arc {
   points: Vector3[];
@@ -23,6 +24,7 @@ export interface ThrowTarget {
   at: Vector3;
   up: Vector3;
   radius: number;
+  weighed?: () => boolean;
 }
 
 export const createArc = (samples = ARC.samples): Arc => ({
@@ -66,10 +68,16 @@ function fatHull(o: Vector3, d: Vector3, b: Body, max: number, r: number) {
   let enter = 0;
   let exit = max;
   let face = -1;
+  let nearest = 0;
+  let least = -Infinity;
   for (let f = 0; f < b.worldNormals.length; f++) {
     const n = b.worldNormals[f];
     const denom = n.dot(d);
     const dist = n.dot(o) - b.worldOffsets[f] - r;
+    if (dist > least) {
+      least = dist;
+      nearest = f;
+    }
     if (Math.abs(denom) < 1e-12) {
       if (dist > 0) return null;
       continue;
@@ -83,9 +91,21 @@ function fatHull(o: Vector3, d: Vector3, b: Body, max: number, r: number) {
     } else if (t < exit) exit = t;
     if (enter > exit) return null;
   }
-  if (face < 0) return null;
+  if (face < 0) {
+    if (b.worldNormals[nearest].dot(d) >= 0) return null;
+    normal.copy(b.worldNormals[nearest]);
+    return 0;
+  }
   normal.copy(b.worldNormals[face]);
   return enter;
+}
+
+function inward(o: Vector3, d: Vector3, radius: number) {
+  e.subVectors(P1, P0);
+  const length = e.lengthSq();
+  const k = length > 1e-12 ? Math.min(1, Math.max(0, w.subVectors(o, P0).dot(e) / length)) : 0;
+  w.copy(o).sub(P0).addScaledVector(e, -k);
+  return w.lengthSq() < radius * radius && w.dot(d) < 0;
 }
 
 const A = new Vector3();
@@ -194,6 +214,7 @@ function sweep(o: Vector3, d: Vector3, max: number, r: number) {
     else {
       segment(b, P0, P1);
       t = s.type === "sphere" ? raySphere(o, d, b.position, s.radius + r) : rayCapsule(o, d, P0, P1, s.radius + r);
+      if (t === null && inward(o, d, s.radius + r)) t = 0;
       if (t !== null && t <= best) {
         c.copy(o).addScaledVector(d, t);
         const axis = P1.sub(P0);
@@ -221,11 +242,26 @@ function sweep(o: Vector3, d: Vector3, max: number, r: number) {
   return sw.found;
 }
 
+const end = new Vector3();
+
+export function cast(world: World, from: Vector3, dir: Vector3, max: number, r: number, filter: (b: Body) => boolean) {
+  world.refresh();
+  lo.copy(from).min(end.copy(from).addScaledVector(dir, max)).subScalar(r);
+  hi.copy(from).max(end).addScalar(r);
+  near.length = 0;
+  for (const b of world.bodies)
+    if (b.query && b.touch !== "loose" && filter(b) && b.min.x <= hi.x && b.max.x >= lo.x && b.min.y <= hi.y && b.max.y >= lo.y && b.min.z <= hi.z && b.max.z >= lo.z) near.push(b);
+  meshes.length = 0;
+  for (const { mesh: m } of world.meshes) if (m.min.x <= hi.x && m.max.x >= lo.x && m.min.y <= hi.y && m.max.y >= lo.y && m.min.z <= hi.z && m.max.z >= lo.z) meshes.push(m);
+  return sweep(from, dir, max, r) ? hit.t : null;
+}
+
 export function trace(world: World, body: Body, from: Vector3, velocity: Vector3, arc: Arc, filter: (b: Body) => boolean, seconds = ARC.seconds) {
   const h = world.fixed / world.substeps;
   const total = Math.round(seconds / h);
   const every = Math.ceil(total / (arc.points.length - 1));
   const r = body.radius;
+  arcWork.steps += total;
   const zones = prune(world, from, velocity.length(), seconds, local);
   p.copy(from);
   v.copy(velocity);
@@ -290,6 +326,7 @@ function shoot(world: World, zones: readonly Zone[], body: Body, from: Vector3, 
   gravityAt(zones, p.lerpVectors(from, to, 0.5), g);
   out.subVectors(to, from).divideScalar(time).addScaledVector(g, (-time / 2) * body.gravityScale);
   for (let k = 0; k < LOB.tries; k++) {
+    arcWork.steps += n;
     p.copy(from);
     v.copy(out);
     for (let i = 0; i < n; i++) {

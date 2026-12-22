@@ -55,7 +55,7 @@ export const pebbles: Planet = {
     const up = new Vector3(0, 1, 0);
     const back = facing(centers[0], SPRIG.center, 0.5);
     b.bloom({ id: "pebbles-home", pad: on(centers[0], RADII[0], back), to: "sprig:pebbles", tint: "seafoam" });
-    b.arrival(b.spot("sprig", beside(centers[0], RADII[0], back, 1.6)));
+    b.arrival(b.spot("sprig", beside(centers[0], RADII[0], back, 1.6)), DIVOT.center);
 
     for (let i = 0; i < 3; i++) {
       const a = centers[i];
