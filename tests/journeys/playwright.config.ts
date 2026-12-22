@@ -7,6 +7,7 @@ const FULL = `${process.env.HOME}/packages/playtest-browsers`;
 export default defineConfig({
   ...base,
   timeout: 600_000,
+  reporter: [["list"], [`${root}/tests/support/speed-reporter.ts`]],
   webServer: (Array.isArray(base.webServer) ? base.webServer : []).map((w) => ({ ...w, cwd: root })),
   use: {
     ...base.use,

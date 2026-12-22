@@ -67,7 +67,7 @@
     "tests/journeys/cold-moon.spec.ts": 25,
     "tests/journeys/drive.ts": 15,
     "tests/journeys/galaxy-c-play.spec.ts": 1,
-    "tests/journeys/galaxy-divot-disc.spec.ts": 2,
+    "tests/journeys/galaxy-divot-kit.ts": 2,
     "tests/journeys/galaxy-ewer-arrival.spec.ts": 4,
     "tests/journeys/galaxy-throw-tour.spec.ts": 1,
     "tests/journeys/key-bows.journey.ts": 2,
