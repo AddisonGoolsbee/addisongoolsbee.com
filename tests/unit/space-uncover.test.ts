@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { coverRect, emptyMask, isCovered, nearestSeen } from "../../src/features/space/uncover";
 import { lively, Toy } from "../../src/features/space/physics";

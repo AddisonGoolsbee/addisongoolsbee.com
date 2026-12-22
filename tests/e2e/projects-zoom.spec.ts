@@ -133,7 +133,7 @@ test("reduced motion crossfades instead of zooming", async ({ page }) => {
   await backHome(page);
 });
 
-test("the Clappy Plant rides the page into its tile, and climbs and rings again after zooming back in", async ({ page }) => {
+test("the Clappy Plant rides the page into its tile, and climbs and rings again after zooming back in", { tag: ["@draw", "@realtime"] }, async ({ page }) => {
   await page.addInitScript(() => {
     if (localStorage.getItem("high-fives") !== null) return;
     localStorage.setItem("high-fives", "10000");

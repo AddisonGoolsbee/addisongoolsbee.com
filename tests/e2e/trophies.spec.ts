@@ -26,7 +26,7 @@ async function fresh(page: Page) {
 }
 
 test.describe("trophies", () => {
-  test("a won trophy flies in, says where it went and stands in the trophy room", async ({ page }) => {
+  test("a won trophy flies in, says where it went and stands in the trophy room", { tag: "@draw" }, async ({ page }) => {
     await fresh(page);
     expect(await page.evaluate(() => window.__trophies.award("ten-million"))).toBe(true);
     await expect(moment(page)).toHaveAttribute("data-trophy", "ten-million");
@@ -57,7 +57,7 @@ test.describe("trophies", () => {
     expect(await page.evaluate(() => "__trophyRoom" in window)).toBe(false);
   });
 
-  test("with reduced motion the trophy fades in and out without flying", async ({ page }) => {
+  test("with reduced motion the trophy fades in and out without flying", { tag: "@realtime" }, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await fresh(page);
     await page.evaluate(() => window.__trophies.award("faster-than-addison"));

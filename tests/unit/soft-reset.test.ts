@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import { pocket } from "../../src/pocket";
 import { forgetKeys, grant, keys } from "../../src/secrets/keys";

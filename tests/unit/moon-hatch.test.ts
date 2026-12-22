@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { HATCH_SHAFT } from "../../src/engine/props/hatchShaft";

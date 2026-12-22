@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import { PerspectiveCamera, Scene, Vector3 } from "three";
 import { CharacterController, World, box, zone } from "../../src/engine/physics3d";

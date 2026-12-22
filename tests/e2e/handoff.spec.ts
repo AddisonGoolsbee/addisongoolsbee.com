@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("leave freezes the last rendered frame over the canvas without taking input, and dissolve fades it", async ({ page }) => {
+test("leave freezes the last rendered frame over the canvas without taking input, and dissolve fades it", { tag: "@draw" }, async ({ page }) => {
   const shot = await page.evaluate(() => {
     const h = window.__harness;
     const canvas = document.body.appendChild(document.createElement("canvas"));

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { Vector3, type Object3D } from "three";
 import { SLOSH, onHandle, sloshAt } from "../../src/worlds/galaxy/planets/ewer";

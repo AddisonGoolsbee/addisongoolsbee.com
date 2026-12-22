@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { calm, lively, releaseVelocity, springStep, Toy } from "../../src/features/space/physics";
 import { cardSpan, earX, layout, portraitX } from "../../src/features/space/layout";

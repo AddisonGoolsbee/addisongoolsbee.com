@@ -373,7 +373,7 @@ test("the stage door's padlock rattles empty handed, opens for the Moon Key take
   expect(await leftovers(page)).toEqual({ own: ["backstage-corner"], rootClasses: [], rootStyle: null, wings: null });
 });
 
-test("coming back through the stage door lands backstage with the door swinging shut", async ({ page }) => {
+test("coming back through the stage door lands backstage with the door swinging shut", { tag: "@realtime" }, async ({ page }) => {
   await page.goto("/pocket-test");
   await page.evaluate((still) => {
     const state = { handoff: { edge: "stage-door", ...still } };
@@ -465,7 +465,7 @@ test("stops polling the tally once the page faces front again", async ({ page })
   expect(reads.length).toBe(settled);
 });
 
-test("the swing pauses while the tab is hidden and finishes when it returns", async ({ page }) => {
+test("the swing pauses while the tab is hidden and finishes when it returns", { tag: "@realtime" }, async ({ page }) => {
   await openHome(page);
   const setHidden = (hidden: boolean) =>
     page.evaluate((hidden) => {

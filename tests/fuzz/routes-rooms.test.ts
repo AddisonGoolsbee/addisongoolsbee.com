@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, vi } from "vitest";
 import { SEEDS, type PlaceSpec } from "./kit/driver";
 import { routeProbe } from "./kit/route";

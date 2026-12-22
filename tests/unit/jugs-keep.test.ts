@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import meta from "../../src/worlds/arcade/games/jugs/meta";
 import { beatsMasterpiece, clearDraft, readDraft, readMasterpiece, writeDraft, writeMasterpiece, type Draft, type Masterpiece } from "../../src/worlds/arcade/games/jugs/keep";

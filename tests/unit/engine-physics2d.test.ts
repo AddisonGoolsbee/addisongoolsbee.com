@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import Matter from "matter-js";
 import { acquireStage, createStage, joinStage, releaseStage } from "../../src/engine/physics2d";

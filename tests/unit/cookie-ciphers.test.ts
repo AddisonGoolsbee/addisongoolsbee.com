@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { AFFINE, ARISTOCRAT_KEY, BACON, affine, aristocrat, baconian, rot13, toBinary, toHex, vigenere } from "../../src/secrets/spots/ciphers";
 import { secrets } from "../../src/utils/secrets";

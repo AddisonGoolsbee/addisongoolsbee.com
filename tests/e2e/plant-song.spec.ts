@@ -30,7 +30,7 @@ test("playing the plant's song on its leaves finds Green Thumb and two new songs
   await expect(page.getByTestId("message")).toHaveText("2 new songs on the jukebox");
 });
 
-test("the plant's song is on the jukebox from the start, and Green Thumb's songs found before the jukebox show as new when it arrives at 100", async ({ page }) => {
+test("the plant's song is on the jukebox from the start, and Green Thumb's songs found before the jukebox show as new when it arrives at 100", { tag: "@realtime" }, async ({ page }) => {
   test.setTimeout(60_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {

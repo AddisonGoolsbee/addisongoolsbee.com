@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const said: string[] = [];

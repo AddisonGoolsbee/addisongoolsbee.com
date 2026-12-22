@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { SEEDS, describeFailure, fuzz, seedList } from "./kit/driver";
 import { moon } from "./places/moon";

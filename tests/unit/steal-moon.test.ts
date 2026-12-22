@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { expect, it } from "vitest";
 import { pocket } from "../../src/pocket";
 import { RESET_EVENT } from "../../src/secrets/resetEvent";

@@ -110,7 +110,7 @@ test.describe("desktop", () => {
     expect(top).not.toBe("card-bell");
   });
 
-  test("the first knock from the moon drops it out from behind the card, ringing, and it waits there, even across a reload, until clicked into the pocket", async ({ page }) => {
+  test("the first knock from the moon drops it out from behind the card, ringing, and it waits there, even across a reload, until clicked into the pocket", { tag: "@realtime" }, async ({ page }) => {
     test.setTimeout(90_000);
     await ready(page);
     expect(await knockLoose(page)).toBe(1);

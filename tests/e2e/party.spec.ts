@@ -112,7 +112,7 @@ test("the party escalates through its stages and loops crazier", async ({ page }
   await expect.poll(() => party(page, (p) => p.plane())).toContain("matrix3d");
 });
 
-test("the look fills party's slots: light, tempo, floor, banner, guests and extras", async ({ page }) => {
+test("the look fills party's slots: light, tempo, floor, banner, guests and extras", { tag: "@realtime" }, async ({ page }) => {
   await startParty(page);
   await page.evaluate(async () => {
     const s: typeof import("../../src/secrets/look") = await import("/src/secrets/look.ts" as string);
@@ -235,7 +235,7 @@ test("the party pauses with the tab, caps the pixel ratio and cleans up mid brea
   await expect(page.getByTestId("party-front")).toHaveCount(0);
 });
 
-test("three.js only loads once the party starts", async ({ page }) => {
+test("three.js only loads once the party starts", { tag: "@realtime" }, async ({ page }) => {
   const heavy: string[] = [];
   page.on("request", (r) => /three|matter|features\/party\/scene/.test(r.url()) && heavy.push(r.url()));
   await openHome(page);
@@ -247,7 +247,7 @@ test("three.js only loads once the party starts", async ({ page }) => {
   expect(heavy.some((u) => /matter/.test(u))).toBe(false);
 });
 
-test("hidden places in the party report to whoever listens", async ({ page }) => {
+test("hidden places in the party report to whoever listens", { tag: "@realtime" }, async ({ page }) => {
   await startParty(page);
   await page.evaluate(async () => {
     const h: typeof import("../../src/features/party/hideouts") = await import("/src/features/party/hideouts.ts" as string);
@@ -333,7 +333,7 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
       [...document.querySelectorAll<HTMLElement>("a[href], button")]
         .filter((el) => {
           const r = el.getBoundingClientRect();
-          return r.width > 1 && r.height > 1 && r.bottom > 0 && r.top < innerHeight && getComputedStyle(el).visibility !== "hidden" && getComputedStyle(el).pointerEvents !== "none";
+          return r.width > 1 && r.height > 1 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && getComputedStyle(el).visibility !== "hidden" && getComputedStyle(el).pointerEvents !== "none";
         })
         .filter((el) => {
           const r = el.getBoundingClientRect();

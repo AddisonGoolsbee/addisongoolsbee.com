@@ -165,7 +165,7 @@ test.describe("the pocket", () => {
     await expect(host(page)).toHaveAttribute("data-items", "feather hammer token");
   });
 
-  test("the whole chain runs end to end into the pocket universe and back", async ({ page }) => {
+  test("the whole chain runs end to end into the pocket universe and back", { tag: "@draw" }, async ({ page }) => {
     test.slow();
     await page.emulateMedia({ reducedMotion: "reduce" });
     await fresh(page, "/pocket-test");

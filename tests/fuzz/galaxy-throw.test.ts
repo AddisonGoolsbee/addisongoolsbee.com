@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { Vector3, type Object3D, type PerspectiveCamera } from "three";
 import { REACH } from "../../src/engine/reach";

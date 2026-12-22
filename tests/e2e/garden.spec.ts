@@ -81,7 +81,7 @@ async function aimDoor(page: Page) {
 }
 
 test.describe("garden", () => {
-  test("a tap swings the green door on the spine open onto a greenhouse", async ({ page }) => {
+  test("a tap swings the green door on the spine open onto a greenhouse", { tag: ["@draw", "@realtime"] }, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     await open(page);
@@ -226,7 +226,7 @@ for (const [width, height] of [
   test.describe(`garden on a phone at ${width}x${height}`, () => {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
-    test("paints the greenhouse", async ({ page }) => {
+    test("paints the greenhouse", { tag: "@draw" }, async ({ page }) => {
       await open(page);
       await stand(page, [2.6, 0.2, -9.2], [0, 1, -20]);
       await frames(page, 10);

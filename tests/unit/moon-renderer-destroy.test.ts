@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMoonRenderer } from "../../src/features/moon/renderer";
 import { potMesh } from "../../src/features/plant/mesh";

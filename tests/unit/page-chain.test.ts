@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { morse, NEXT, numbers, PAGE_STEPS, shifted, tape } from "../../src/secrets/spots/pageChain";
 

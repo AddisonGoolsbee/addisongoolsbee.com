@@ -1,6 +1,7 @@
 import { test as base, expect, type Page, type Route } from "@playwright/test";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { SLOW, keyOf } from "./tiers";
 import { REWARDS } from "../../src/worlds/arcade/rewards";
 
 export const HIGH_FIVES_BEFORE = 1234;
@@ -86,6 +87,36 @@ function installProbe() {
     probe.arcs++;
     return arc.apply(this, args);
   };
+}
+
+function installNoDraw() {
+  for (const proto of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype] as unknown as Record<string, unknown>[])
+    for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements", "clear", "blitFramebuffer"])
+      if (name in proto) proto[name] = () => undefined;
+}
+
+function installWarp(k: number) {
+  if (location.protocol === "about:") return;
+  const real = performance.now.bind(performance);
+  const origin = real();
+  const epoch = Date.now();
+  const now = () => origin + (real() - origin) * k;
+  performance.now = now;
+  const RealDate = Date;
+  class WarpDate extends RealDate {
+    constructor(...args: ConstructorParameters<DateConstructor> | []) {
+      if (args.length) super(...(args as ConstructorParameters<DateConstructor>));
+      else super(epoch + now() - origin);
+    }
+    static now() {
+      return epoch + now() - origin;
+    }
+  }
+  window.Date = WarpDate as DateConstructor;
+  const timeout = window.setTimeout.bind(window);
+  const interval = window.setInterval.bind(window);
+  window.setTimeout = ((fn: TimerHandler, ms = 0, ...args: unknown[]) => timeout(fn, ms / k, ...args)) as typeof setTimeout;
+  window.setInterval = ((fn: TimerHandler, ms = 0, ...args: unknown[]) => interval(fn, ms / k, ...args)) as typeof setInterval;
 }
 
 function installLite() {
@@ -190,18 +221,53 @@ export async function readProbe(page: Page): Promise<SiteProbe> {
 }
 
 export type Access = "all" | "none";
-type Options = { allowExternalRequests: boolean; access: Access; lite: boolean };
-type Fixtures = { expectedErrors: RegExp[]; siteGuard: void };
+// e2e tests skip WebGL draw calls and run page time 4 times faster than the wall clock (warp), because
+// software WebGL and real time waits were most of their cost. A test that reads pixels tags itself
+// @draw; one that needs real time (audio clocks, frame rates) tags itself @realtime. Both work as
+// test.use({ draw: true }) or test.use({ warp: 1 }) for a whole spec or describe.
+// Headless Chrome on macOS refuses pointer lock, so GPU runs (on Local 2) stand one in.
+const fakePointerLock = () => {
+  let held: Element | null = null;
+  const set = (el: Element | null) => {
+    if (held === el) return;
+    held = el;
+    document.dispatchEvent(new Event("pointerlockchange"));
+  };
+  Object.defineProperty(Document.prototype, "pointerLockElement", { get: () => held, configurable: true });
+  Element.prototype.requestPointerLock = function (this: Element) { set(this); return Promise.resolve(); } as typeof Element.prototype.requestPointerLock;
+  Document.prototype.exitPointerLock = () => set(null);
+  addEventListener("keydown", (e) => e.key === "Escape" && set(null), true);
+};
 
-export const test = base.extend<Options & Fixtures>({
+type Options = { allowExternalRequests: boolean; access: Access; lite: boolean; draw: boolean; warp: number };
+type Fixtures = { expectedErrors: RegExp[]; siteGuard: void };
+// e2e pages composite in software ("flat"), which cuts Chrome CPU by a fifth in worlds and more on
+// 2D pages. Specs under full screen canvas confetti run faster with test.use({ scene: "3d" }).
+export type Scene = "flat" | "3d";
+type WorkerOptions = { scene: Scene };
+
+export const test = base.extend<Options & Fixtures, WorkerOptions>({
+  scene: ["flat", { option: true, scope: "worker" }],
+  launchOptions: [
+    async ({ launchOptions, scene }, use, workerInfo) => {
+      const flat = scene === "flat" && workerInfo.project.name === "e2e" && !process.env.GPU;
+      await use(flat ? { ...launchOptions, args: [...(launchOptions.args ?? []), "--disable-gpu-compositing"] } : launchOptions);
+    },
+    { scope: "worker" },
+  ],
   allowExternalRequests: [false, { option: true }],
   access: ["all", { option: true }],
   lite: [true, { option: true }],
+  draw: [false, { option: true }],
+  warp: [4, { option: true }],
   expectedErrors: async ({}, use) => {
     await use([]);
   },
   siteGuard: [
-    async ({ context, baseURL, allowExternalRequests, expectedErrors, access, lite }, use, testInfo) => {
+    async ({ context, baseURL, allowExternalRequests, expectedErrors, access, lite, draw, warp }, use, testInfo) => {
+      const e2e = testInfo.project.name === "e2e";
+      const key = keyOf(testInfo.project.name, testInfo.file, testInfo.titlePath.slice(1));
+      testInfo.skip(e2e && !process.env.FULL && SLOW.has(key), "full tier only: run with FULL=1 or name the spec");
       const problems: string[] = [];
       const origin = new URL(baseURL!).origin;
 
@@ -209,7 +275,19 @@ export const test = base.extend<Options & Fixtures>({
       if (access === "all") await context.addInitScript(seedKeys, ALL_KEYS);
       if (access === "all") await context.addInitScript(seedLocks, ALL_LOCKS);
       if (access === "all") await context.addInitScript(seedFinds, ARCADE_FINDS);
-      if (lite && testInfo.project.name === "e2e") await context.addInitScript(installLite);
+      const k = e2e && !testInfo.tags.includes("@realtime") ? warp : 1;
+      if (k !== 1) {
+        await context.addInitScript(installWarp, k);
+        const speed = async (page: Page) => {
+          const cdp = await context.newCDPSession(page);
+          await cdp.send("Animation.enable");
+          await cdp.send("Animation.setPlaybackRate", { playbackRate: k });
+        };
+        context.on("page", (page) => void speed(page).catch((error: Error) => page.isClosed() || problems.push(`warp: ${error.message}`)));
+      }
+      if (lite && e2e) await context.addInitScript(installLite);
+      if (e2e && !draw && !testInfo.tags.includes("@draw")) await context.addInitScript(installNoDraw);
+      if (e2e && process.env.GPU) await context.addInitScript(fakePointerLock);
       await context.route("**/*", (route: Route) => {
         const url = new URL(route.request().url());
         if (url.origin === origin && url.pathname.startsWith(`${DEV_COUNTER_PATH}/`)) {
@@ -239,6 +317,7 @@ export const test = base.extend<Options & Fixtures>({
       context.on("page", watch);
 
       await use();
+
 
       const unexpected = problems.filter((problem) => !expectedErrors.some((pattern) => pattern.test(problem)));
       expect(unexpected, "page errors, console errors or unexpected requests").toEqual([]);

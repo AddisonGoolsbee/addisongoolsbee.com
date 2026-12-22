@@ -3,9 +3,12 @@ import type { HouseState } from "../../src/features/neighbor/house";
 
 const state = (page: import("@playwright/test").Page): Promise<HouseState> => page.evaluate(() => window.__house!.state());
 
-test("the neighbor's house is calm until you clap, then settles again", async ({ page }) => {
+test("the neighbor's house is calm until you clap, then settles again", { tag: "@draw" }, async ({ page }) => {
   await page.goto("/");
-  await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["quiet-power-mittens"], found: ["quiet-power-mittens"], held: null })));
+  await page.evaluate(() => {
+    localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["quiet-power-mittens"], found: ["quiet-power-mittens"], held: null }));
+    localStorage.setItem("quiet-mittens", "off");
+  });
   await page.goto("/neighbor");
   const root = page.getByTestId("neighbor-house");
   await page.waitForFunction(() => !!window.__house, null, { timeout: 30_000 });

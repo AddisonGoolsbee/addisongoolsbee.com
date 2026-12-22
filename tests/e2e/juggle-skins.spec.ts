@@ -6,7 +6,7 @@ for (const [name, viewport] of [
   ["desktop", { width: 1440, height: 900 }],
   ["phone", { width: 390, height: 844 }],
 ] as const) {
-  test(`skin preview draws every skin's balls and thumbnails (${name})`, async ({ page }) => {
+  test(`skin preview draws every skin's balls and thumbnails (${name})`, { tag: "@draw" }, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize(viewport);
     await page.goto("/juggle-skins?t=1.3");

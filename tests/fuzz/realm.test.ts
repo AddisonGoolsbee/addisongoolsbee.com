@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe } from "vitest";
 import { buildGalaxy } from "../../src/worlds/galaxy/game";
 import { buildStation } from "../../src/worlds/station/world";

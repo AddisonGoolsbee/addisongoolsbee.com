@@ -161,7 +161,7 @@ for (const claps of [25, 1000])
 
 test.describe("desktop", () => {
   for (const id of toys) {
-    test(`${id} draws something`, async ({ page }) => {
+    test(`${id} draws something`, { tag: "@draw" }, async ({ page }) => {
       await ready(page);
       const wrapper = wrapperOf(page, id);
       await page.mouse.move(0, 0);
@@ -304,8 +304,12 @@ test.describe("desktop", () => {
     await ready(page);
     const ring = page.getByTestId("planet-ring");
     const home = await center(ring);
+    await ring.evaluate((el) => {
+      const seen: string[] = ((window as unknown as { __ringStates: string[] }).__ringStates = []);
+      new MutationObserver(() => seen.push(el.getAttribute("data-state") ?? "")).observe(el, { attributes: true, attributeFilter: ["data-state"] });
+    });
     await navButton(page, "party").click();
-    await expect(ring).toHaveAttribute("data-state", "gliding");
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __ringStates: string[] }).__ringStates)).toContain("gliding");
     await expect(ring).toHaveAttribute("data-state", "home", { timeout: 15_000 });
     expect((await center(ring)).x).toBeLessThan(home.x - 300);
     await navButton(page, "party").click();

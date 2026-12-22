@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { createHubView } from "../../src/worlds/station/hubView";

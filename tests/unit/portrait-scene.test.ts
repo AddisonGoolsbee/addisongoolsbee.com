@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { emptyLooks, type Looks } from "../../src/secrets/look";
 import { sceneAllowsParticles, type PortraitScene } from "../../src/features/portrait/scene";

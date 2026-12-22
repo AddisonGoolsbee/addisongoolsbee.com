@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { chain } from "../../src/pocket/chain";
 import { createPocket } from "../../src/pocket/core";

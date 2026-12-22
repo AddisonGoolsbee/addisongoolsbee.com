@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FOUND_LINE, findLine, LINE_GRACE_MS, message, messageVisible, noteFind, queueMessage, showSecretMessage } from "../../src/utils/message";
 

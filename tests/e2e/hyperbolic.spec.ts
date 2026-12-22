@@ -73,7 +73,7 @@ async function walkIn(page: Page) {
   await page.keyboard.up("KeyW");
 }
 
-test("a door standing alone at the edge of the lost and found opens onto curved space", async ({ page }) => {
+test("a door standing alone at the edge of the lost and found opens onto curved space", { tag: "@draw" }, async ({ page }) => {
   await open(page);
   await page.evaluate((d) => {
     window.__lost.stand(d.x, d.z - 3);
@@ -115,7 +115,7 @@ test("five right-angle corners around one post bring you home turned a quarter",
   expect(four.cell).not.toBe(four.root);
 });
 
-test("however far you walk, the rooms in view and the frame cost stay bounded", async ({ page }) => {
+test("however far you walk, the rooms in view and the frame cost stay bounded", { tag: "@realtime" }, async ({ page }) => {
   await open(page);
   await walkIn(page);
   const counts = await page.evaluate((mid) => {

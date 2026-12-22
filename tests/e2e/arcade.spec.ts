@@ -363,7 +363,7 @@ test.describe("arcade room", () => {
     await expect(page).toHaveURL(/\/arcade$/);
   });
 
-  test("a run that scores ends on the last heart and becomes the best", async ({ page }) => {
+  test("a run that scores ends on the last heart and becomes the best", { tag: ["@draw", "@realtime"] }, async ({ page }) => {
     await page.goto("/arcade?game=snake");
     await expect(snake(page)).toHaveAttribute("data-state", "ready");
     await crashEveryHeart(page, "ArrowRight");
@@ -577,7 +577,7 @@ test.describe("arcade room", () => {
     expect(h.velocity[1]).toBeLessThan(-5);
   });
 
-  test("arriving by freight rides up into the cabinet and steps out into the room", async ({ page }) => {
+  test("arriving by freight rides up into the cabinet and steps out into the room", { tag: "@realtime" }, async ({ page }) => {
     await arrive(page, { edge: "freight", offset: [0, 9.06, -1.5], yaw: 0, pitch: 0, velocity: [0, 11.2, 0], phase: "ride", t: 2.3 });
     await expect(room(page)).toHaveAttribute("data-phase", "ride");
     await expect(room(page)).toHaveAttribute("data-phase", "walk", { timeout: 10_000 });
@@ -603,7 +603,7 @@ test.describe("arcade oddities", () => {
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
   });
 
-  test("rattling a coin return shakes a slug loose, and it can be picked up", async ({ page }) => {
+  test("rattling a coin return shakes a slug loose, and it can be picked up", { tag: "@realtime" }, async ({ page }) => {
     await standAt(page, "forage", 0.9);
     const c = await aimAt(page, "forage:return");
     await expect(room(page)).toHaveAttribute("data-hover", "forage:return");
@@ -633,7 +633,7 @@ test.describe("arcade oddities", () => {
     expect(await pocketCall(page, "has", "arcade-slug")).toBe(false);
   });
 
-  test("the claw machine takes a coin, follows the mouse, and a drop over a prize lands it in the chute", async ({ page }) => {
+  test("the claw machine takes a coin, follows the mouse, and a drop over a prize lands it in the chute", { tag: "@realtime" }, async ({ page }) => {
     await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.walk(0, 2.6));
     const c = await aimAt(page, "claw");
     await page.mouse.click(c.x, c.y);

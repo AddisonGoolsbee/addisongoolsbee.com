@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/utils/handlers", async (real) => ({ ...(await real<typeof import("../../src/utils/handlers")>()), showSecretMessage: () => {} }));

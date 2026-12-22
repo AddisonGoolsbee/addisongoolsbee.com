@@ -17,11 +17,11 @@ for (const path of ["/nope", "/projects/rankyale"]) {
     await expect(page).toHaveTitle(/Lost in space/);
     expect(await page.locator("canvas").count()).toBe(0);
     await page.getByTestId("not-found-moon").click();
+    expect(heavy).toEqual([]);
     await page.getByTestId("not-found-home").click();
     await expect(page).toHaveURL(/\/$/);
     await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
     await expect(page).toHaveTitle("Addison Goolsbee");
-    expect(heavy).toEqual([]);
   });
 }
 

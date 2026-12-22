@@ -83,7 +83,7 @@ for (const [place, p] of Object.entries(PLACES)) {
     test.describe(`${place} line at ${size.width}x${size.height}`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, hasTouch: size.touch, isMobile: size.touch });
 
-      test(`stays on screen, clear of the HUD, the touch controls and the ${Object.keys(p.things).join(" and the ")}`, async ({ page }) => {
+      test(`stays on screen, clear of the HUD, the touch controls and the ${Object.keys(p.things).join(" and the ")}`, { tag: place === "galaxy" ? ["@realtime"] : [] }, async ({ page }) => {
         test.setTimeout(150_000);
         await watchPlacement(page, p.line, { hook: p.hook, things: Object.fromEntries(Object.entries(p.things).map(([k, v]) => [k, v.corners])), hud: [...p.hud] });
         await page.goto("/");

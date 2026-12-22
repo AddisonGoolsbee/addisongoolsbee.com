@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect, HIGH_FIVES_AFTER, HIGH_FIVES_BEFORE } from "../support/fixtures";
-import { nameEl, openHome, secretMessage } from "../support/site";
+import { nameEl, openHome, pageTime, secretMessage } from "../support/site";
 import { audioReleased, markWorldBus } from "../support/audio";
 import { realm } from "../support/realm";
 
@@ -134,7 +134,7 @@ test.describe("vault", () => {
     await watchResources(page);
   });
 
-  test("a direct visit stands at the shaft foot facing the door, paints the room and explains nothing", async ({ page }) => {
+  test("a direct visit stands at the shaft foot facing the door, paints the room and explains nothing", { tag: "@draw" }, async ({ page }) => {
     await openVault(page);
     await expect(vault(page)).toHaveAttribute("data-phase", "walk");
     const view = await page.evaluate(() => ({ yaw: window.__look!.yaw, pitch: window.__look!.pitch }));
@@ -359,7 +359,7 @@ test.describe("vault", () => {
     await page.keyboard.up("KeyS");
   });
 
-  test("the rungs at the shaft foot climb the one shaft all the way up onto the moon without a cut", async ({ page }) => {
+  test("the rungs at the shaft foot climb the one shaft all the way up onto the moon without a cut", { tag: "@realtime" }, async ({ page }) => {
     test.setTimeout(90_000);
     await recordHandoffs(page);
     await openVault(page);
@@ -669,9 +669,9 @@ test("the plaque's name holds steady while the crosshair stays on the plaque wit
     }, aim);
     for (let step = 0; step < 14; step++) {
       await page.keyboard.down("KeyW");
-      await page.waitForTimeout(140);
+      await pageTime(page, 140);
       await page.keyboard.up("KeyW");
-      await page.waitForTimeout(140);
+      await pageTime(page, 140);
     }
     const seen = await page.evaluate(() => {
       const w = window as unknown as { __steady: { hover: string; over: number; onScreen: boolean }[]; __steer: boolean };

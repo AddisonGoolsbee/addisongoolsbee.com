@@ -39,7 +39,7 @@ const spacing = () => {
 };
 
 for (const size of SIZES)
-  test(`the Clappy Plant stands flush in the bottom right corner a tiny gap in from the edge, reaching only a little behind the card, at ${size}`, async ({ page }) => {
+  test(`the Clappy Plant stands flush in the bottom right corner a tiny gap in from the edge, reaching only a little behind the card, at ${size}`, { tag: "@draw" }, async ({ page }) => {
     test.setTimeout(90_000);
     const [width, height] = size.split("x").map(Number);
     await page.setViewportSize({ width, height });

@@ -1,27 +1,33 @@
 import { defineConfig } from "@playwright/test";
+import { fit, freeCores } from "./tests/support/capacity";
+import { full } from "./tests/support/tiers";
+
+// workers load this config too, with their own argv, and inherit FULL from the runner
+if (!process.env.TEST_WORKER_INDEX && full()) process.env.FULL = "1";
 
 const PORT = Number(process.env.PLAYWRIGHT_PORT ?? 4391);
 const ISOLATION_PORT = PORT + 1;
 const chromePath = process.env.PLAYWRIGHT_CHROME_PATH;
+// GPU=1 (notes tools/gpu-run, on Local 2) draws WebGL on the Mac GPU instead of SwiftShader
+const gl = process.env.GPU ? ["--use-angle=metal", "--enable-gpu"] : ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"];
 
 const desktop = { viewport: { width: 1440, height: 900 } };
 
 export default defineConfig({
   forbidOnly: !!process.env.CI,
   fullyParallel: true,
-  workers: process.env.CI ? 2 : 3,
-  reporter: process.env.CI ? "github" : "list",
+  // a worker uses about 2.5 cores with WebGL draws skipped
+  workers: process.env.CI ? 2 : fit(freeCores() / 2.5, 2, 12),
+  reporter: [[process.env.CI ? "github" : "list"], ["./tests/support/speed-reporter.ts"]],
   timeout: 30_000,
   expect: { timeout: 7_000 },
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
     browserName: "chromium",
-    launchOptions: chromePath
-      ? {
-          executablePath: chromePath,
-          args: ["--no-sandbox", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
-        }
-      : {},
+    launchOptions: {
+      ...(chromePath ? { executablePath: chromePath } : {}),
+      args: ["--no-sandbox", ...gl],
+    },
     trace: "retain-on-failure",
   },
   webServer: [

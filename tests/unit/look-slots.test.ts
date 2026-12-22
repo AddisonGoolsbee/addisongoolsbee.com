@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { apply, emptyLooks, PROP_ORDER, PROP_SLOT, resolve, type Move } from "../../src/secrets/look";
 

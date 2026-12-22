@@ -187,7 +187,7 @@ test("a clap in worn mittens bounces the plant and counts ten like any clap, and
   await expect.poll(() => fired(page).then((f) => f.filter((id) => id.startsWith("clap.")))).toEqual(["clap.confetti.soft"]);
 });
 
-test("the dew leaf drops a splash, and the paper leaf folds into a plane and flies off", async ({ page }) => {
+test("the dew leaf drops a splash, and the paper leaf folds into a plane and flies off", { tag: "@realtime" }, async ({ page }) => {
   await from(page, 10_000);
   await openHome(page);
   await page.getByTestId("blurb").evaluate((el) => (el.style.visibility = "hidden"));
@@ -221,7 +221,7 @@ for (const [name, viewport] of [
   ["laptop", { width: 1280, height: 800 }],
   ["phone", { width: 390, height: 844 }],
 ] as const) {
-  test(`a young plant sits whole in the corner, waves its leaves at you, and shows a note for each tap on ${name}`, async ({ page }) => {
+  test(`a young plant sits whole in the corner, waves its leaves at you, and shows a note for each tap on ${name}`, { tag: "@draw" }, async ({ page }) => {
     await page.setViewportSize(viewport);
     await from(page, 100);
     await openHome(page);

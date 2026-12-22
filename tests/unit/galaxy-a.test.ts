@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { Group, Vector3 } from "three";
 import { CharacterController, Moves, World, type MoveInput } from "../../src/engine/physics3d";
@@ -226,10 +227,10 @@ describe("the thorny pebble", () => {
     return s.died[0];
   };
 
-  it("every hop, walk-up and run from the crown or near edge of the second pebble lands on the thorny pebble, from where you land on it none sails off the pebbles, and no long jump hits a thistle", () => {
+  it("every hop, walk-up and run from the crown or near edge of the second pebble lands on the thorny pebble, from its back slope out to 0.8 rad on either side none sails off the pebbles, and no long jump hits a thistle", () => {
     const miss: string[] = [];
     const onPebble = (i: number) => s.character.grounded && Math.abs(s.character.feet.distanceTo(cs[i]) - RADII[i]) < 0.4;
-    for (const fwd of [-0.4, 0, 0.45, 0.8])
+    for (const fwd of [-0.8, -0.7, -0.6, -0.5, -0.4, 0, 0.45, 0.8])
       for (const lat of [-0.35, 0, 0.35])
         for (const to of [cs[2], pad])
           for (const kind of ["hop", "lead", "run", "long"] as Hop[]) {

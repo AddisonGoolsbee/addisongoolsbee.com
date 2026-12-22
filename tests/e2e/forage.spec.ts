@@ -207,7 +207,7 @@ test("safe mushrooms go in the basket, a tossed one stays out, and heading home 
   await expect(game(page)).toHaveAttribute("data-grams", "0");
 });
 
-test("holding the press pulls a mushroom over and free, the basket comes up, and a click on it keeps the mushroom", async ({ page }) => {
+test("holding the press pulls a mushroom over and free, the basket comes up, and a click on it keeps the mushroom", { tag: "@realtime" }, async ({ page }) => {
   await open(page);
   await begin(page);
   const s = safe[0];

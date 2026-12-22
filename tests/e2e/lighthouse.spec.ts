@@ -80,7 +80,7 @@ async function drag(page: Page, dx: number, dy: number) {
 
 const lampStand = (angle: number, r = 1.75): V => [Math.sin(angle * DEG) * r, 4.65, Math.cos(angle * DEG) * r];
 
-test("arrives on the jetty facing a dark lighthouse, paints, and turns 1:1", async ({ page }) => {
+test("arrives on the jetty facing a dark lighthouse, paints, and turns 1:1", { tag: "@draw" }, async ({ page }) => {
   await open(page);
   await expect(root(page)).toHaveAttribute("data-area", "jetty");
   await expect(root(page)).toHaveAttribute("data-light", "dark");

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { pocket } from "../../src/pocket";
 import { RESET_EVENT } from "../../src/secrets/resetEvent";

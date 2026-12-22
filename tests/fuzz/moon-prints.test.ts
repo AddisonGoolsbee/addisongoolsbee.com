@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { Vector3, type Mesh } from "three";
 import type { TriMesh } from "../../src/engine/physics3d";

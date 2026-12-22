@@ -317,7 +317,7 @@ test.describe("the moon", () => {
     { width: 1280, height: 800 },
     { width: 390, height: 844 },
   ]) {
-    test(`loads and draws the moon at ${viewport.width}px with nothing on screen but Home, sound and the pocket`, async ({ page }) => {
+    test(`loads and draws the moon at ${viewport.width}px with nothing on screen but Home, sound and the pocket`, { tag: "@draw" }, async ({ page }) => {
       await page.setViewportSize(viewport);
       await openMoon(page);
       await expect(page.getByTestId("moon-home")).toBeVisible();
@@ -561,7 +561,7 @@ test.describe("the moon", () => {
     await page.keyboard.up("KeyW");
   });
 
-  test("standing on the launch pad does nothing until you jump on it, and then it lifts you straight up into the galaxy without a cut", async ({ page }) => {
+  test("standing on the launch pad does nothing until you jump on it, and then it lifts you straight up into the galaxy without a cut", { tag: "@realtime" }, async ({ page }) => {
     test.setTimeout(LONG);
     await recordHandoffs(page);
     await watchLine(page, "every lamp went out");
@@ -614,7 +614,7 @@ test.describe("the moon", () => {
     await expect(galaxy).toHaveAttribute("data-planet", "wick");
   });
 
-  test("the open pad flings a rock dropped on it, winds up and bounces you while you stand, and a jump in the bounce launches you", async ({ page }) => {
+  test("the open pad flings a rock dropped on it, winds up and bounces you while you stand, and a jump in the bounce launches you", { tag: "@realtime" }, async ({ page }) => {
     await standAt(page, "pad");
     await expect(world(page)).toHaveAttribute("data-armed", "1");
     await expect(world(page)).toHaveAttribute("data-ring", "whole");
@@ -1023,7 +1023,7 @@ test.describe("the moon without keys", () => {
     await expect(world(page)).toHaveAttribute("data-grounded", "true");
   });
 
-  test("the launch pad has a piece missing and only sputters when you step on it, drop a rock on it or jump on it, and never bounces or launches you", async ({ page }) => {
+  test("the launch pad has a piece missing and only sputters when you step on it, drop a rock on it or jump on it, and never bounces or launches you", { tag: "@realtime" }, async ({ page }) => {
     await standAt(page, "pad");
     await expect(world(page)).toHaveAttribute("data-armed", "1");
     await expect(world(page)).toHaveAttribute("data-ring", "gap");
@@ -1092,7 +1092,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     test.describe.configure({ timeout: LONG });
     test.use({ viewport: size });
 
-    test("with the lighthouse word, the first violet light is in the arrival view without turning, clear of the arrival line", async ({ page }) => {
+    test("with the lighthouse word, the first violet light is in the arrival view without turning, clear of the arrival line", { tag: "@draw" }, async ({ page }) => {
       const { x, y, rgb, title } = await arrivalLight(page);
       expect(x).toBeGreaterThan(0);
       expect(x).toBeLessThan(size.width);
@@ -1145,7 +1145,7 @@ test.describe("the flag and props", () => {
     return stat(page, "refused");
   }
 
-  test("the flag will not plant inside the sign at the henge, a jug tower, a jug lying on the ground or the hatch rim; it bounces back to your hand", async ({ page }) => {
+  test("the flag will not plant inside the sign at the henge, a jug tower, a jug lying on the ground or the hatch rim; it bounces back to your hand", { tag: ["@draw", "@realtime"] }, async ({ page }) => {
     await play(page);
     const sign = (await probe(page, (m) => (m as unknown as { signBase(): Point }).signBase())) as Point;
     expect(await plantBy(page, sign, 1.2)).toMatch(/sign|static/);

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Matter from "matter-js";
 import { FakeContext, FakeNode, FakeParam } from "../support/fakeAudio";

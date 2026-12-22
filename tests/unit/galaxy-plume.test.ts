@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { Vector3, type Mesh, type Object3D } from "three";
 import { PLUME } from "../../src/worlds/galaxy/kit/cues-plume";

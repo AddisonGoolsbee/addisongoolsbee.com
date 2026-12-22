@@ -72,7 +72,7 @@ const up = (page: Page) => page.evaluate(() => window.__lab.fold.up());
 const feet = (page: Page) => page.evaluate(() => window.__lab.fold.feet());
 const count = (route: string, id: string) => route.split(" ").filter((r) => r === id).length;
 
-test("the free standing lab door swings open by hand onto a room that is not behind it", async ({ page }) => {
+test("the free standing lab door swings open by hand onto a room that is not behind it", { tag: "@draw" }, async ({ page }) => {
   await page.addInitScript(() => {
     Element.prototype.requestPointerLock = () => Promise.reject(new Error("the mouse stays free in this test"));
   });
@@ -168,7 +168,7 @@ test("four right turns do not bring you back to the door you came in by", async 
   await expect(lab(page)).toHaveAttribute("data-fold-cell", "stairs");
 });
 
-test("the stairs down never end, unless you go down them backwards", async ({ page }) => {
+test("the stairs down never end, unless you go down them backwards", { tag: ["@draw", "@realtime"] }, async ({ page }) => {
   test.slow();
   await open(page);
   await stand(page, -42, 3.6, -7, "stairs");
@@ -290,7 +290,7 @@ test("the round room keeps well under the pass budget looking along its wraps", 
   }
 });
 
-test("the plum door turns the room on its side, and its stairs climb the wall to a room that is upright", async ({ page }) => {
+test("the plum door turns the room on its side, and its stairs climb the wall to a room that is upright", { tag: "@realtime" }, async ({ page }) => {
   test.slow();
   await open(page);
   await stand(page, 3.4, 0, 2.6, "foyer");

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { pocket } from "../../src/pocket";
 import { FIND } from "../../src/worlds/moon/finds/defs";

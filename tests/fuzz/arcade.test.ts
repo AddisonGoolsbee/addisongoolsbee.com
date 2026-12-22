@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { catalog } from "../../src/worlds/arcade/catalog";
 import { createRoom } from "../../src/worlds/arcade/room/scene";
