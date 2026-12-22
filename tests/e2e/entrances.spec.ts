@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
+import { POT } from "../../src/features/plant/mesh";
+import { plantFit, potRight } from "../../src/features/plant/spot";
 
 type Sample = { plant?: [number, string]; pouch?: number; juke?: number };
 
@@ -42,9 +44,10 @@ test("the Clappy Plant pops its pot up and grows to its height on load", async (
   expect(seen[0]).toEqual([0, "1"]);
   expect(seen.some(([h, e]) => e === "1" && h > 100 && h < 850)).toBe(true);
   const [px, py] = await page.evaluate(() => (window as any).__plant.point("pot"));
-  expect(px).toBe(1440 - 93);
-  expect(py).toBeGreaterThan(900 - 32);
-  expect(py).toBeLessThanOrEqual(900 - 32 + 13);
+  const floor = await page.getByTestId("backstage-corner").evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const fit = plantFit(1440, 900);
+  expect(px).toBe(1440 - potRight(fit));
+  expect(py + (POT.depth * fit) / 2).toBeCloseTo(floor - 6, 3);
 });
 
 test("the pouch and jukebox slide up from the bottom like the nav slides down", async ({ page }) => {
