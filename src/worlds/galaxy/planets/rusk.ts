@@ -9,7 +9,7 @@ import { crumbs } from "./rusk-crumb";
 export const CRUST = { top: 0.7, cell: 1.5, rise: 0.9, step: 1.9, stairs: 4 };
 export const RUSK_DELAY = { teach: 0.9, path: 0.65 };
 export const HONEY = { sink: 2, speed: 0.3, jump: 0.62, skin: 0.25 };
-export const GLAZE = { lift: 3.4, thick: 0.6, width: 2.6, range: 1.6, segments: 3, span: 1.55 };
+export const GLAZE = { lift: 3.4, thick: 0.6, width: 2.6, range: 1.6, segments: 3, span: 1.4836 };
 const BISCUIT = { tint: "#d9a05b", trim: "#f2cf8f", dots: "#8a5326", h: 0.9 };
 const CRUMBLY = "#f0d7a4";
 
@@ -38,7 +38,7 @@ export function ruskRoute() {
   }
   const high = 0.5 + CRUST.stairs * CRUST.rise;
   const rho = r + CRUST.top + high;
-  const top = phi + (CRUST.cell / 2 + 0.4 + CRUST.cell) / rho;
+  const top = phi + (CRUST.step + CRUST.cell) / rho;
   const ledge = (i: number, j = 0) => point(top + (i * CRUST.cell) / rho, high, j * CRUST.cell);
   const end = top + GLAZE.span;
   const summit = (i: number, j = 0) => point(end + (i * CRUST.cell) / rho, high, j * CRUST.cell);

@@ -11,7 +11,7 @@ import type { Spot } from "../../src/worlds/galaxy/kit/types";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { RIG, createRig } from "../../src/worlds/galaxy/rig";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
-import { HONEY, ruskRoute } from "../../src/worlds/galaxy/planets/rusk";
+import { CRUST, HONEY, ruskRoute } from "../../src/worlds/galaxy/planets/rusk";
 import { COURSE, ZONES, deck } from "../../src/worlds/galaxy/planets/gust";
 import { BREATH, breath } from "../../src/worlds/galaxy/planets/gust-wind";
 import { ARCS, BEAT, RING, TILES, ringAt, tileFill, tileOn, tileWarn } from "../../src/worlds/galaxy/planets/hoop";
@@ -748,6 +748,21 @@ describe("rusk", () => {
     s.runtime.land(honeyAt(route.dirAt(8 * route.ground)));
     expect(wait(s, () => s.runtime.dying, HONEY.sink + 0.6)).toBe(true);
     expect(s.runtime.deathReason).toMatch(/^rusk:honey/);
+  });
+
+  it("leaves every crumb stair clear of the ledge plates, the first ledge row a stair step past the top stair", () => {
+    const route = ruskRoute();
+    const base = RUSK.radius + CRUST.top;
+    const half = (CRUST.cell - 0.02) / 2;
+    const ledgeRho = base + route.high;
+    const angle = (a: Vector3, b: Vector3) => Math.atan2(a.clone().cross(b).dot(route.axis), a.dot(b));
+    const last = route.stairs[route.stairs.length - 1];
+    for (const st of route.stairs)
+      for (const i of [-1, 0]) {
+        const gap = angle(route.dirAt(st.phi), route.ledge(i).up) - half / (base + st.h) - half / ledgeRho;
+        expect(gap, `stair at ${st.h} against ledge row ${i}`).toBeGreaterThan(0);
+      }
+    expect(angle(route.dirAt(last.phi), route.ledge(-1).up) * ledgeRho).toBeCloseTo(CRUST.step, 6);
   });
 
   it("crosses the moat, the crumbling stones and the stairs to the ledge", () => {
