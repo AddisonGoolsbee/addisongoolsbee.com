@@ -373,7 +373,7 @@ test("the stage door's padlock rattles empty handed, opens for the Moon Key take
   expect(await leftovers(page)).toEqual({ own: ["backstage-corner"], rootClasses: [], rootStyle: null, wings: null });
 });
 
-test("coming back through the stage door lands backstage with the door swinging shut", async ({ page }) => {
+test("coming back through the stage door lands backstage with the door swinging shut", { tag: "@realtime" }, async ({ page }) => {
   await page.goto("/pocket-test");
   await page.evaluate((still) => {
     const state = { handoff: { edge: "stage-door", ...still } };

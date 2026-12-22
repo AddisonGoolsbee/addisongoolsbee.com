@@ -60,7 +60,7 @@ test("a tap on a tiny planet in reach picks it up on a phone, with the crosshair
   await expect(world(page)).toHaveAttribute("data-held", "tiny-planet", { timeout: 3_000 });
 });
 
-test("walking into a tiny planet on a phone offers it with its name and ring, and a tap picks it up", async ({ page }) => {
+test("walking into a tiny planet on a phone offers it with its name and ring, and a tap picks it up", { tag: "@realtime" }, async ({ page }) => {
   test.setTimeout(120_000);
   const T = await onTick(page);
   await walkTo(page, T.on, 1.2);

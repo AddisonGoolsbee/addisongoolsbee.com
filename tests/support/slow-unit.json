@@ -58,6 +58,7 @@
  "tests/unit/galaxy-deep.test.ts",
  "tests/unit/galaxy-divot-putt.test.ts",
  "tests/unit/galaxy-e.test.ts",
+ "tests/unit/galaxy-ewer-dry.test.ts",
  "tests/unit/galaxy-ewer-route.test.ts",
  "tests/unit/galaxy-ewer.test.ts",
  "tests/unit/galaxy-gnome-fade.test.ts",
