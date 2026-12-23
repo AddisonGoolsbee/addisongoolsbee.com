@@ -426,7 +426,6 @@ export function step(sim: Sim, input: Input) {
       sim.events.push({ kind: "finish", time: sim.t });
     }
   }
-  const here = track.nodes[sim.node];
   const next = track.gates[sim.cp + 1];
   if (!sim.done && sim.touchAge < 0.03 && sim.node >= sim.save + SAVE_EVERY && (!next || sim.node < next.node) && safeSpot(track, sim.node)) sim.save = sim.node;
   let dropping = false;

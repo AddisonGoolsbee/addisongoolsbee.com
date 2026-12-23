@@ -3,7 +3,7 @@ import { openHome, secretMessage } from "../support/site";
 import type { Page, Route } from "@playwright/test";
 
 const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
-const found = (page: Page, id: string) => page.evaluate((id) => (window as any).__pocket.found(id) as boolean, id);
+const found = (page: Page, id: string) => page.evaluate((id) => window.__pocket!.found(id) as boolean, id);
 const mine = (page: Page) => page.getByTestId("my-high-fives");
 const global = (page: Page, n: number) => page.getByText(`${n.toLocaleString("en-US")} global claps`);
 const stored = (page: Page) => page.evaluate(() => Number(localStorage.getItem("high-fives")));
@@ -13,7 +13,7 @@ const from = (page: Page, n: number) =>
     localStorage.setItem("high-fives", String(n));
     localStorage.setItem("high-fives-seal", ((n + 1) * 7919).toString(36));
   }, n);
-const clapsHeard = (page: Page) => page.evaluate(() => (window as any).__sfx.fired.filter((s: string) => s === "/sounds/clap.mp3").length as number);
+const clapsHeard = (page: Page) => page.evaluate(() => window.__sfx!.fired.filter((s: string) => s === "/sounds/clap.mp3").length as number);
 
 test("your own count sits under the global one and always names the next rung", async ({ page }) => {
   await openHome(page);
@@ -61,7 +61,7 @@ test("two clap rings and the quiet mittens count every press a thousand times, b
   await from(page, 990);
   await openHome(page);
   await page.evaluate(() => {
-    const pocket = (window as any).__pocket;
+    const pocket = window.__pocket!;
     ["clap-ring-brass", "clap-ring-silver", "quiet-power-mittens"].forEach((id) => pocket.give(id));
   });
   await highFive(page).click();

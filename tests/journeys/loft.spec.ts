@@ -60,7 +60,7 @@ site("ride the line, find the stage door locked, climb the crates onto the back 
   const { hand, map } = await start(page, info);
   const { at, height } = await rideUp(hand, map.feet[0]);
   await knockDoor(hand, at);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("locked.clunk");
+  await expect.poll(() => page.evaluate(() => window.__sfx!.fired)).toContain("locked.clunk");
   await page.waitForTimeout(1500);
   await hand.snap("door-still-shut");
   expect((await hand.state()).hover).toBe("stage-door");

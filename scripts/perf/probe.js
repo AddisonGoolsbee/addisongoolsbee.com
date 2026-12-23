@@ -117,7 +117,6 @@
         const name = (this === w ? "window." : "document.") + type;
         listeners.set(name, (listeners.get(name) ?? 0) + 1);
         if (opts && typeof opts === "object" && opts.signal) {
-          const target = this;
           opts.signal.addEventListener("abort", () => {
             if (s.delete(fn)) listeners.set(name, listeners.get(name) - 1);
           });

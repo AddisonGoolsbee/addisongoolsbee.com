@@ -87,7 +87,10 @@ export class Ears {
     buf.write("data", 36);
     buf.writeUInt32LE(total * 2, 40);
     let o = 44;
-    for (const c of rec.chunks) for (const v of c.d) (buf.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(v * 32767))), o), (o += 2));
+    for (const v of rec.chunks.flatMap((c) => c.d)) {
+      buf.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(v * 32767))), o);
+      o += 2;
+    }
     writeFileSync(info.outputPath(`${name}.wav`), buf);
     return rows;
   }
@@ -118,7 +121,7 @@ export async function cold(page: Page, info: TestInfo) {
 }
 
 export const world = (page: Page) => page.getByTestId("moon-world");
-export const fired = (page: Page) => page.evaluate(() => ((window as unknown as { __sfx?: { fired: string[] } }).__sfx?.fired ?? []).slice());
+export const fired = (page: Page) => page.evaluate(() => (window.__sfx?.fired ?? []).slice());
 
 export async function walkFor(hand: Hand, ms: number) {
   await hand.stick(0.9);

@@ -27,13 +27,6 @@ type Probe = {
   throttle(): V;
 };
 
-type PocketHook = { found(id: string): boolean; hold(id: string | null): void };
-
-declare global {
-  interface Window {
-    __pocket: PocketHook;
-  }
-}
 
 const root = (page: Page) => page.getByTestId("lighthouse");
 const hover = (page: Page) => page.getByTestId("interact");
@@ -55,7 +48,7 @@ async function open(page: Page, pocket?: { items: string[]; found: string[]; hel
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>("[data-testid=lighthouse]")!.dataset.frame) > 3);
 }
 
-const probe = <T>(page: Page, fn: (p: Probe, arg: unknown) => T, arg?: unknown) => page.evaluate(([f, a]) => new Function("p", "a", `return (${f})(p, a)`)((window as unknown as { __lighthouse: Probe }).__lighthouse, a) as T, [fn.toString(), arg] as const);
+const probe = <T>(page: Page, fn: (p: Probe, arg: unknown) => T, arg?: unknown) => page.evaluate(([f, a]) => new Function("p", "a", `return (${f})(p, a)`)(window.__lighthouse!, a) as T, [fn.toString(), arg] as const);
 
 async function aimAt(page: Page, stand: V, at: V, id: string) {
   await page.mouse.move(640, 400);
@@ -162,7 +155,7 @@ test("a full jug in front of the lens turns the light to sea, and the sea light 
     };
     follow();
   });
-  await expect.poll(() => page.evaluate(() => window.__pocket.found("lighthouse-leviathan")), { timeout: 25_000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__pocket!.found("lighthouse-leviathan")), { timeout: 25_000 }).toBe(true);
   await expect(root(page)).toHaveAttribute("data-light", "sea");
 });
 
@@ -179,7 +172,7 @@ test("Bottled Lamplight held at the lamp turns the beam gold, and far out someth
     const l = p.lens();
     p.lampAim((Math.atan2(a[0] - l[0], a[2] - l[2]) * 180) / Math.PI, 1);
   });
-  await expect.poll(() => page.evaluate(() => window.__pocket.found("lighthouse-answer")), { timeout: 12_000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__pocket!.found("lighthouse-answer")), { timeout: 12_000 }).toBe(true);
 });
 
 test("the Last Reel at the lamp projects a film onto the dark", async ({ page }) => {
@@ -190,7 +183,7 @@ test("the Last Reel at the lamp projects a film onto the dark", async ({ page })
   await page.mouse.down();
   await page.mouse.up();
   await expect(root(page)).toHaveAttribute("data-film", "1", { timeout: 5_000 });
-  expect(await page.evaluate(() => window.__pocket.found("lighthouse-cinema"))).toBe(true);
+  expect(await page.evaluate(() => window.__pocket!.found("lighthouse-cinema"))).toBe(true);
 });
 
 test("the little door on the back of the tower opens onto home, and nothing keeps running", async ({ page }) => {
@@ -204,7 +197,7 @@ test("the little door on the back of the tower opens onto home, and nothing keep
   await probe(page, (p) => p.press("KeyW", true));
   await expect(page).toHaveURL(/\/$/, { timeout: 8_000 });
   await expect(root(page)).toHaveCount(0);
-  expect(await page.evaluate(() => window.__lighthouse)).toBeUndefined();
+  expect(await page.evaluate(() => window.__lighthouse!)).toBeUndefined();
 });
 
 test("dropping into the light well at the end of the jetty comes down the moon's henge beacon, and floating back up it rises out of the well", async ({ page }) => {
@@ -267,7 +260,7 @@ test("with the beam aimed at the comet, stepping off the lamp gallery into it ca
   await expect(page.getByTestId("handoff-overlay")).toHaveCount(0, { timeout: 4_000 });
   await expect(lot).toHaveAttribute("data-riding", "0", { timeout: 12_000 });
   await page.waitForTimeout(600);
-  const feet = await page.evaluate(() => (window as unknown as { __drivein: { feet(): V } }).__drivein.feet());
+  const feet = await page.evaluate(() => window.__drivein!.feet());
   expect(Math.hypot(feet[0] - 14, feet[2] - 9.5)).toBeLessThan(1.5);
   expect(Math.abs(feet[1])).toBeLessThan(0.2);
 });

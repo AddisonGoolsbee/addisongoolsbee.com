@@ -119,4 +119,12 @@ window.addEventListener("storage", (e) => {
   if (e.key === JUKEBOX_STORE || e.key === null) setState(parseJukebox(localStorage.getItem(JUKEBOX_STORE)));
 });
 
-if (import.meta.env.DEV) (window as unknown as { __jukebox: object }).__jukebox = { songs: () => state().songs, fresh, heard, addSong };
+const probe = { songs: () => state().songs, fresh, heard, addSong };
+
+declare global {
+  interface Window {
+    __jukebox?: typeof probe;
+  }
+}
+
+if (import.meta.env.DEV) window.__jukebox = probe;

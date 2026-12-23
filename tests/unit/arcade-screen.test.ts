@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { ASPECT, apply, cssMatrix, quadMatrix, screenSize, type Quad } from "../../src/worlds/arcade/room/screen";
+import { apply, cssMatrix, quadMatrix, screenSize, type Quad } from "../../src/worlds/arcade/room/screen";
 import { frameUrl } from "../../src/worlds/arcade/room/frame";
 import { TITLE_MAX, catalog } from "../../src/worlds/arcade/catalog";
 import { recordBest, storedBest } from "../../src/worlds/arcade/scores";

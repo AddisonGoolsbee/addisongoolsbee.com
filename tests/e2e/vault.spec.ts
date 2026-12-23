@@ -16,7 +16,7 @@ declare global {
 
 const vault = (page: Page) => page.getByTestId("vault");
 const hooks = <T,>(page: Page, fn: (v: Hooks, arg: never) => T, arg?: unknown) =>
-  page.evaluate(([f, a]) => new Function("v", "a", `return (${f})(v, a)`)(window.__vault, a), [fn.toString(), arg] as const) as Promise<T>;
+  page.evaluate(([f, a]) => new Function("v", "a", `return (${f})(v, a)`)(window.__vault!, a), [fn.toString(), arg] as const) as Promise<T>;
 const state = (page: Page) => hooks(page, (v) => v.state());
 
 function watchResources(page: Page) {
@@ -395,7 +395,7 @@ test.describe("vault", () => {
     await page.waitForTimeout(600);
     const faceLock = () =>
       page.evaluate(() => {
-        const p = (window as unknown as { __lockAt: Record<string, () => number[]> }).__lockAt["vault-freight"]();
+        const p = window.__lockAt!["vault-freight"]();
         window.__vault!.facePoint(p[0], p[1], p[2]);
       });
     await hooks(page, (v, s: { x: number; z: number; yaw: number }) => v.teleport(s.x, s.z, s.yaw), spot);
@@ -407,7 +407,7 @@ test.describe("vault", () => {
     await page.mouse.click(vp.width / 2, vp.height / 2);
     await page.waitForTimeout(400);
     expect(await page.evaluate(() => localStorage.getItem("locks") ?? "")).not.toContain("vault-freight");
-    await page.evaluate(() => (window as unknown as { __pocket: { hold(id: string): void } }).__pocket.hold("key:arcade"));
+    await page.evaluate(() => window.__pocket!.hold("key:arcade"));
     await page.mouse.click(vp.width / 2, vp.height / 2);
     await expect.poll(() => page.evaluate(() => localStorage.getItem("locks") ?? ""), { timeout: 5_000 }).toContain("vault-freight");
     await page.waitForTimeout(1500);
@@ -462,7 +462,7 @@ test.describe("vault", () => {
     await openSolved(page);
     const carry = (id: string) =>
       page.evaluate((item) => {
-        const p = (window as unknown as { __pocket: { give(id: string): boolean; hold(id: string): void } }).__pocket;
+        const p = window.__pocket!;
         p.give(item);
         p.hold(item);
       }, id);
@@ -478,7 +478,7 @@ test.describe("vault", () => {
     await page.mouse.up();
     await expect.poll(async () => (await state(page)).capsule).toBe("loose");
     expect((await state(page)).stone).toBe(true);
-    await page.evaluate(() => (window as unknown as { __pocket: { hold(id: string | null): void } }).__pocket.hold(null));
+    await page.evaluate(() => window.__pocket!.hold(null));
     await hooks(page, (v) => v.putCapsule());
     await expect.poll(async () => (await state(page)).capsule).toBe("loaded");
     await standAndFace(page, around(121, 7.0), "lever");

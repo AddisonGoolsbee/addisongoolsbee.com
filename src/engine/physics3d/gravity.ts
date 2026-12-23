@@ -116,8 +116,13 @@ export function probe(z: Zone, p: Vector3, out: Vector3): number {
       let inside = true;
       for (const k of AXES) {
         const h = z.half[k] - z.round;
-        if (q[k] > h) (q[k] = h), (inside = false);
-        else if (q[k] < -h) (q[k] = -h), (inside = false);
+        if (q[k] > h) {
+          q[k] = h;
+          inside = false;
+        } else if (q[k] < -h) {
+          q[k] = -h;
+          inside = false;
+        }
       }
       if (inside) {
         let best: (typeof AXES)[number] = "x";

@@ -48,7 +48,6 @@ try {
   const nType = node_fields.indexOf("type");
   const nName = node_fields.indexOf("name");
   const nEdges = node_fields.indexOf("edge_count");
-  const nSize = node_fields.indexOf("self_size");
   const eType = edge_fields.indexOf("type");
   const eName = edge_fields.indexOf("name_or_index");
   const eTo = edge_fields.indexOf("to_node");

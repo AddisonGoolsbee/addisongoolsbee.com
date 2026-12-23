@@ -24,7 +24,7 @@ test("tiltglobe opens from its cabinet with the legend up, and holding the arrow
   await page.goto("/arcade");
   const arcade = page.getByTestId("arcade");
   await expect(arcade).toHaveAttribute("data-room", "ready");
-  await page.evaluate(() => (window as unknown as { __arcade: { stand(k: string, d: number, s: number): void } }).__arcade.stand("tiltglobe", 1.6, 0));
+  await page.evaluate(() => window.__arcade!.stand("tiltglobe", 1.6, 0));
   const box = (await page.getByTestId("arcade-room").boundingBox())!;
   await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

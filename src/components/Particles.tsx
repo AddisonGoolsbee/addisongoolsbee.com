@@ -108,7 +108,7 @@ const Particles: Component = () => {
       }
 
       for (let i = 0; i < particles.length; i++) {
-        let p = particles[i];
+        const p = particles[i];
 
         if (mode.kind === "moons") {
           const r = Math.max(0.5, p.currentSize);
@@ -201,7 +201,7 @@ const Particles: Component = () => {
     }
   });
 
-  return <canvas ref={canvasRef} data-testid="particles" class="fixed top-0 left-0 w-full h-full z-0"></canvas>;
+  return <canvas ref={canvasRef} data-testid="particles" class="fixed top-0 left-0 w-full h-full z-0" />;
 };
 
 export default Particles;

@@ -2,12 +2,11 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
 import { DEFAULT_NAME, nameEl, openHome } from "../support/site";
 
-type HomeTile = { quad: number[]; front: boolean; trip: "page" | "sphere" | null; shot: boolean };
 
 const sphere = (page: Page) => page.getByTestId("projects");
 const flat = (page: Page) => page.locator("[data-flat-page]");
 const link = (page: Page) => page.getByRole("link", { name: "projects", exact: true });
-const homeTile = (page: Page) => page.evaluate(() => (window as unknown as { __projects: { home(): HomeTile } }).__projects.home());
+const homeTile = (page: Page) => page.evaluate(() => window.__projects!.home());
 const shot = (page: Page) => expect(page.getByTestId("projects-canvas")).toHaveAttribute("data-shot", "true", { timeout: 20_000 });
 
 async function landed(page: Page) {
@@ -88,7 +87,7 @@ test("a cold /projects shows a fresh picture of home on its tile and the tile zo
   await expect(page).toHaveTitle("Projects | Addison Goolsbee");
   const canvas = page.getByTestId("projects-canvas");
   await page.evaluate(() => {
-    const p = (window as unknown as { __projects: { flyTo(y: number, p: number): void; home(): HomeTile & { lon: number; lat: number } } }).__projects;
+    const p = window.__projects!;
     const { lon, lat } = p.home();
     p.flyTo(lon, lat);
   });
@@ -142,7 +141,7 @@ test("the Clappy Plant rides the page into its tile, and climbs and rings again 
   await openHome(page);
   const plant = page.getByTestId("plant");
   await expect(plant).toHaveAttribute("data-height", "900");
-  const pot = () => page.waitForFunction(() => (window as any).__plant?.point("pot")).then((h) => h.jsonValue() as Promise<[number, number]>);
+  const pot = () => page.waitForFunction(() => window.__plant?.point("pot")).then((h) => h.jsonValue() as Promise<[number, number]>);
   const [px, py] = await pot();
   const live = await plant.evaluate((c: HTMLCanvasElement, [x, y]) => {
     const r = c.getBoundingClientRect();
@@ -153,7 +152,7 @@ test("the Clappy Plant rides the page into its tile, and climbs and rings again 
   expect(live[3]).toBe(255);
   await zoomOut(page);
   await expect(plant).toHaveCSS("visibility", "hidden");
-  const tile = await page.evaluate(([x, y]) => (window as any).__projects.shotPixel(x, y) as number[], [px, py]);
+  const tile = await page.evaluate(([x, y]) => window.__projects!.shotPixel(x, y) as number[], [px, py]);
   expect(Math.max(...[0, 1, 2].map((i) => Math.abs(tile[i] - live[i])))).toBeLessThan(40);
   await clickTile(page);
   await backHome(page);
@@ -161,7 +160,7 @@ test("the Clappy Plant rides the page into its tile, and climbs and rings again 
   expect(await plant.evaluate((c) => c.parentElement!.style.transform)).toBe("");
   const [qx, qy] = await pot();
   await page.mouse.click(qx, qy);
-  await expect.poll(() => page.evaluate(() => (window as any).__sfx.fired as string[])).toContain("plant.pot");
+  await expect.poll(() => page.evaluate(() => window.__sfx!.fired as string[])).toContain("plant.pot");
   await page.mouse.move(1400, 450);
   await page.mouse.wheel(0, -300);
   await expect(plant).toHaveAttribute("data-climb", "300");
@@ -231,7 +230,7 @@ test.describe("on a phone", () => {
 
     for (const pitch of [-0.9, 0, 0.9])
       for (let yaw = 0; yaw < 6.2; yaw += 1.57) {
-        await page.evaluate(([y, p]) => (window as unknown as { __projects: { flyTo(y: number, p: number): void } }).__projects.flyTo(y, p), [yaw, pitch]);
+        await page.evaluate(([y, p]) => window.__projects!.flyTo(y, p), [yaw, pitch]);
         await expect(canvas).toHaveAttribute("data-still", "true", { timeout: 15_000 });
         const view = await page.evaluate(() => (window as unknown as { __captions(): { clash: string[] } }).__captions().clash);
         expect(view, `yaw ${yaw.toFixed(2)} pitch ${pitch}`).toEqual([]);

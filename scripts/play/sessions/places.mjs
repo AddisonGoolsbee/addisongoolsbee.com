@@ -1,4 +1,4 @@
-import { toMoon, lock, turn, pitch, pano, where, centre, text } from "./common.mjs";
+import { lock, turn, pano, centre, text } from "./common.mjs";
 
 const byText = async (h, re, label = "c") => (await h.census(label)).find((i) => re.test(i.text || i.label));
 const buttons = (c) => c.filter((i) => i.tag === "button" || i.tag === "a" || i.role === "button").map((i) => [(i.text || i.label).slice(0, 30), i.box]);

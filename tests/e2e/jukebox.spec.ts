@@ -4,16 +4,14 @@ import { navButton, openHome } from "../support/site";
 
 declare global {
   interface Window {
-    __sfx: { fired: string[]; state: () => AudioContextState | null };
     __osc: number;
-    __jukebox: { songs(): string[]; fresh(): string[] };
     __outs: { since: () => number; level: () => number }[];
   }
 }
 
 const jukebox = (page: Page) => page.getByTestId("jukebox");
 const panel = (page: Page) => page.getByTestId("jukebox-panel");
-const songs = (page: Page) => page.evaluate(() => window.__jukebox.songs());
+const songs = (page: Page) => page.evaluate(() => window.__jukebox!.songs());
 const seed = (page: Page, found: string[]) =>
   page.addInitScript((found) => {
     if (sessionStorage.getItem("__jukeboxSeeded")) return;
@@ -79,13 +77,13 @@ test.describe("with the jukebox", () => {
     await expect(jukebox(page)).toHaveAttribute("data-shines", "1");
     await expect(jukebox(page).locator(".jb-glint")).toHaveCount(1);
     await expect(jukebox(page)).toHaveAttribute("data-fresh", "1");
-    expect(await page.evaluate(() => window.__sfx.fired.filter((id) => id === "jukebox.add").length)).toBe(1);
+    expect(await page.evaluate(() => window.__sfx!.fired.filter((id) => id === "jukebox.add").length)).toBe(1);
     await navButton(page, "party").click();
     await expect(page.getByTestId("party-container")).toHaveCount(0);
     await navButton(page, "party").click();
     await page.waitForTimeout(800);
     await expect(jukebox(page)).toHaveAttribute("data-shines", "1");
-    expect(await page.evaluate(() => window.__sfx.fired.filter((id) => id === "jukebox.add").length)).toBe(1);
+    expect(await page.evaluate(() => window.__sfx!.fired.filter((id) => id === "jukebox.add").length)).toBe(1);
     await navButton(page, "party").click();
     await jukebox(page).click();
     await expect(panel(page).locator('[data-song="party"]')).toContainText("Party Mode");
@@ -234,10 +232,10 @@ test.describe("with the jukebox", () => {
     await expect(mute).toHaveText("Sound off");
     await expect(jukebox(page)).toHaveAccessibleName(/sound off/);
     await page.keyboard.press("Escape");
-    await page.evaluate(() => void (window.__sfx.fired.length = 0));
+    await page.evaluate(() => void (window.__sfx!.fired.length = 0));
     await navButton(page, "changelog").click();
     await page.waitForTimeout(300);
-    expect(await page.evaluate(() => [...window.__sfx.fired])).toEqual([]);
+    expect(await page.evaluate(() => [...window.__sfx!.fired])).toEqual([]);
     await page.reload();
     await openHome(page, "/", null);
     await jukebox(page).click();

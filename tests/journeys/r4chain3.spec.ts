@@ -1,11 +1,10 @@
 import { test as site, expect } from "../support/fixtures";
-import { Hand, add, cross, flat, found, items, norm, scale, sub, type P } from "./drive";
+import { Hand, add, cross, flat, found, items, norm, sub } from "./drive";
 import { LINE_END, cold, fired, world } from "./r4ears";
 
 site.use({ access: "none" });
 
 const keysHeld = (hand: Hand) => hand.page.evaluate(() => document.documentElement.dataset.keys ?? "");
-const toast = (hand: Hand) => hand.page.getByText(/went \d+ m/).last().innerText({ timeout: 1500 }).catch(() => "");
 
 async function seek(hand: Hand, re: RegExp, skip: Set<string>, pitches: number[]) {
   for (const p of pitches) {

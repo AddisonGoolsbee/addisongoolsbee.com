@@ -34,12 +34,12 @@ for (const [group, sizes] of GROUPS)
   test(`the ten million high five sits whole on screen above its name at every ${group} size`, { tag: "@draw" }, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
-    await page.waitForFunction(() => !!(window as unknown as { __trophies?: object }).__trophies);
+    await page.waitForFunction(() => !!window.__trophies);
     const rows: string[] = [];
     for (const [w, h] of sizes) {
       await page.setViewportSize({ width: w, height: h });
       await page.evaluate(() => {
-        const t = (window as unknown as { __trophies: { reset(): void; award(id: string): boolean } }).__trophies;
+        const t = window.__trophies!;
         t.reset();
         t.award("ten-million");
       });

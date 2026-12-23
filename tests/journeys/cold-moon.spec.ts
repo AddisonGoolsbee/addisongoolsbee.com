@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { Hand, add, cross, dot, flat, found, items, norm, sub, type P } from "./drive";
+import { Hand, add, dot, flat, found, items, norm, sub, type P } from "./drive";
 
 const LINE_END = 9.2;
 const PAD = [-7.24, 35.1, -3.22] as P;
@@ -242,7 +242,7 @@ test("cold play on the moon with real input", async ({ page }, info: TestInfo) =
   });
 
   await step("11-hatch-wheel", async () => {
-    const lock = (await page.evaluate(() => (window as unknown as { __lockAt: Record<string, () => P> }).__lockAt["moon-hatch"]())) as P;
+    const lock = (await page.evaluate(() => window.__lockAt!["moon-hatch"]())) as P;
     const wheel = await call<P>(page, "(m) => m.wheel()");
     expect(await hand.walkTo(wheel, 2.2, { run: true, limit: 150_000 })).toBe(true);
     const aimAt = async (p: P, below = 0) => {

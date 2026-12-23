@@ -13,7 +13,6 @@ interface Probe {
 }
 
 const world = (page: Page) => page.getByTestId("moon-world");
-const stat = (page: Page, key: string) => world(page).getAttribute(`data-${key}`);
 const probe = <T>(page: Page, fn: (m: Probe, arg: T) => unknown, arg?: T) =>
   page.evaluate(([src, a]) => new Function("m", "a", `return (${src})(m, a)`)((window as unknown as { __moon: Probe }).__moon, a), [fn.toString(), arg] as const);
 const found = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem("pocket") ?? "{}").found ?? []) as string[]);
@@ -55,7 +54,7 @@ async function loftFromMoon(page: Page) {
 async function capture(page: Page) {
   if (await page.evaluate(() => !!document.pointerLockElement)) return;
   await page.mouse.click(...centre(page));
-  await page.waitForFunction(() => (window as unknown as { __look: { locked: boolean } }).__look.locked);
+  await page.waitForFunction(() => window.__look!.locked);
 }
 
 async function aimAt(page: Page, p: Point, hover: string) {
@@ -89,14 +88,14 @@ test.describe("moon finds", () => {
     await aimAt(page, f.leaf, "stage-door");
     await page.mouse.click(...centre(page));
     await expect.poll(async () => ((await probe(page, (m) => m.finds())) as Finds).rattles, { timeout: 2_000 }).toBe(1);
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("locked.rattle");
+    await expect.poll(() => page.evaluate(() => window.__sfx!.fired)).toContain("locked.rattle");
     await page.waitForTimeout(1200);
     expect(((await probe(page, (m) => m.finds())) as Finds).open).toBe(false);
-    await page.evaluate(() => (window as unknown as { __pocket: { give(id: string): void } }).__pocket.give("moon-key"));
+    await page.evaluate(() => window.__pocket!.give("moon-key"));
     await page.mouse.click(...centre(page));
     await page.waitForTimeout(1200);
     expect(((await probe(page, (m) => m.finds())) as Finds).open).toBe(false);
-    await page.evaluate(() => (window as unknown as { __pocket: { hold(id: string): void } }).__pocket.hold("moon-key"));
+    await page.evaluate(() => window.__pocket!.hold("moon-key"));
     await page.mouse.click(...centre(page));
     await expect.poll(async () => ((await probe(page, (m) => m.finds())) as Finds).open, { timeout: 4_000 }).toBe(true);
     expect(await items(page)).not.toContain("moon-key");
@@ -152,7 +151,7 @@ test.describe("moon finds", () => {
     await page.goto("/moon");
     await ready(page);
     await page.keyboard.press("KeyA");
-    await page.waitForFunction(() => (window as unknown as { __look: { locked: boolean } }).__look.locked);
+    await page.waitForFunction(() => window.__look!.locked);
     await probe(page, (m) => {
       const [x, y, z, vx, vy, vz] = m.moonlet() as unknown as number[];
       const n = Math.hypot(x, y, z);

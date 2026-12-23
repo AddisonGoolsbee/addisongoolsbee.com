@@ -112,7 +112,14 @@ const SHIP = new THREE.Box3(new THREE.Vector3(-1.5, -0.1, 8.3), new THREE.Vector
 const DECK = [new THREE.Box3(new THREE.Vector3(-4.5, 0.8, -37.1), new THREE.Vector3(4.5, 3.2, -36.9)), new THREE.Box3(new THREE.Vector3(-3, -0.1, -35), new THREE.Vector3(3, 0.05, -31))];
 const spawnYaw = () => SPAWN.yaw + (innerWidth < innerHeight * 0.8 ? 0.7 : 0.25);
 
-export type StationTest = { skipIntro(): void } & Record<string, unknown>;
+export type StationTest = {
+  skipIntro(): void;
+  place(p: number[], yaw: number, pitch: number): void;
+  face(at: string | number[]): void;
+  use(id: string): void;
+  view(): { yaw: number; pitch: number };
+  state(): { dial: { flash: number }; nudge: number } & Record<string, unknown>;
+} & Record<string, unknown>;
 
 export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<unknown, Place> {
   const calm = ctx.reduced;
@@ -541,7 +548,10 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if ((e.target as HTMLElement).closest?.("a,button,input,textarea")) return;
     const down = e.type === "keydown";
-    if (e.code === "KeyW" || e.code === "ArrowUp") down ? leaning.add(e.code) : leaning.delete(e.code);
+    if (e.code === "KeyW" || e.code === "ArrowUp") {
+      if (down) leaning.add(e.code);
+      else leaning.delete(e.code);
+    }
     if (!down) return;
     gesture();
     if (!e.repeat && key(e.code)) e.preventDefault();
@@ -1017,7 +1027,7 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
   };
 
   const test = {
-    place(p: V3, yaw: number, pitch: number) {
+    place(p: number[], yaw: number, pitch: number) {
       player.controller.teleport(new THREE.Vector3(...p));
       look.set(yaw, pitch);
     },
@@ -1030,7 +1040,7 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
       const el = ctx.renderer.domElement;
       return { x: (p.x * 0.5 + 0.5) * el.clientWidth, y: (-p.y * 0.5 + 0.5) * el.clientHeight, behind: p.z > 1 };
     },
-    face(at: string | V3) {
+    face(at: string | number[]) {
       const p = typeof at === "string" ? new THREE.Box3().setFromObject(targets.list.find((x) => x.id === at)!.meshes[0]).getCenter(new THREE.Vector3()) : new THREE.Vector3(...at);
       const d = p.sub(player.controller.eye(1)).normalize();
       look.set(Math.atan2(-d.x, -d.z), Math.asin(d.y));
@@ -1043,7 +1053,7 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
     },
     docked: () => (mode === "intro" ? introT >= dock.approach : null),
     view: () => ({ yaw: look.yaw, pitch: look.pitch }),
-  feet: () => player.feet.toArray(),
+    feet: () => player.feet.toArray(),
     ids: () => targets.list.map((t) => t.id),
     at: (id: string) => new THREE.Box3().setFromObject(targets.list.find((x) => x.id === id)!.meshes[0]).getCenter(new THREE.Vector3()).toArray(),
     slot: (part: Part) => tinker.slot(part).toArray(),

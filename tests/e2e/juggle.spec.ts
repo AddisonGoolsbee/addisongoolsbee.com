@@ -4,24 +4,11 @@ import { openHome, waitForEntrance } from "../support/site";
 
 type Ball = { id: number; x: number; y: number; vx: number; vy: number; r: number; loose: boolean; gone: boolean; wall: number };
 type State = { phase: string; juggles: number; skin: string; area: { w: number; h: number }; planets: string[]; balls: Ball[] };
-type Hook = {
-  configure(o: { seed: number; manual: boolean }): void;
-  step(ms: number): void;
-  state(): State | null;
-  mode(): boolean;
-  put(id: number, x: number, y: number): void;
-};
-declare global {
-  interface Window {
-    __juggle: Hook;
-  }
-}
-
 test.describe.configure({ timeout: 90_000 });
 
 const button = (page: Page) => page.locator("[data-high-five]");
-const state = (page: Page) => page.evaluate(() => window.__juggle.state()!);
-const step = (page: Page, ms: number) => page.evaluate((m) => window.__juggle.step(m), ms);
+const state = (page: Page) => page.evaluate(() => window.__juggle!.state()!);
+const step = (page: Page, ms: number) => page.evaluate((m) => window.__juggle!.step(m), ms);
 const onScreen = (page: Page, testId: string) =>
   page.getByTestId(testId).evaluate((el) => {
     const r = el.getBoundingClientRect();
@@ -32,7 +19,7 @@ async function begin(page: Page, juggles?: { total: number; best: number }) {
   if (juggles) await page.addInitScript((j) => localStorage.setItem("juggles", JSON.stringify({ v: 1, ...j })), juggles);
   await openHome(page);
   await waitForEntrance(page);
-  await page.evaluate(() => window.__juggle.configure({ seed: 11, manual: true }));
+  await page.evaluate(() => window.__juggle!.configure({ seed: 11, manual: true }));
   await page.keyboard.down("Alt");
   await expect(button(page).getByText("Juggle", { exact: true })).toBeVisible();
   await button(page).click({ modifiers: ["Alt"] });
@@ -107,7 +94,7 @@ test("alt turns High five into Juggle: the planets fly off, a bot juggles two of
   await page.mouse.click(loose[0].x, loose[0].y);
   expect((await state(page)).juggles).toBe(3);
 
-  for (let i = 0; i < 100 && (await page.evaluate(() => window.__juggle.mode())); i++) await step(page, 100);
+  for (let i = 0; i < 100 && (await page.evaluate(() => window.__juggle!.mode())); i++) await step(page, 100);
   await expect(page.getByTestId("juggle-overlay")).toHaveCount(0);
   await expect(button(page).getByText("Clap", { exact: true })).toBeVisible();
   await expect(button(page).getByText("Juggle", { exact: true })).toBeHidden();
@@ -125,7 +112,7 @@ test("alt turns High five into Juggle: the planets fly off, a bot juggles two of
 test("a ball over a menu item takes the click: the logo under it does not go home", async ({ page }) => {
   await begin(page);
   const logo = await page.getByRole("link", { name: "home" }).boundingBox();
-  await page.evaluate(([x, y]) => window.__juggle.put(0, x, y), [logo!.x + logo!.width / 2, logo!.y + logo!.height / 2]);
+  await page.evaluate(([x, y]) => window.__juggle!.put(0, x, y), [logo!.x + logo!.width / 2, logo!.y + logo!.height / 2]);
   let navigated = 0;
   page.on("framenavigated", () => navigated++);
   await page.mouse.click(logo!.x + logo!.width / 2, logo!.y + logo!.height / 2);
@@ -138,7 +125,7 @@ test("a ball over a menu item takes the click: the logo under it does not go hom
 test("the juggle word starts juggle mode", async ({ page }) => {
   await openHome(page);
   await waitForEntrance(page);
-  await page.evaluate(() => window.__juggle.configure({ seed: 3, manual: true }));
+  await page.evaluate(() => window.__juggle!.configure({ seed: 3, manual: true }));
   await page.evaluate('import("/src/secrets/words.ts").then((m) => m.WORDS.juggle())');
   await expect(page.getByTestId("juggle-overlay")).toHaveAttribute("data-phase", "cutscene");
   await expect(page.getByTestId("global-juggles")).toBeVisible();
@@ -150,7 +137,7 @@ for (const { from, to, check } of [
     to: 25,
     check: async (page: Page) => {
       await expect(page.getByRole("status").filter({ hasText: "You got a juggling song" })).toBeVisible();
-      await expect.poll(() => page.evaluate(() => (window as unknown as { __jukebox: { songs(): string[] } }).__jukebox.songs())).toContain("juggle-jig");
+      await expect.poll(() => page.evaluate(() => window.__jukebox!.songs())).toContain("juggle-jig");
       await expect(page.getByTestId("my-juggles")).toContainText("next at 100");
     },
   },
@@ -182,7 +169,7 @@ for (const { from, to, check } of [
     from: 999,
     to: 1000,
     check: async (page: Page) => {
-      await expect.poll(() => page.evaluate(() => (window as unknown as { __trophies: { won(): string[] } }).__trophies.won())).toContain("master-juggler");
+      await expect.poll(() => page.evaluate(() => window.__trophies!.won())).toContain("master-juggler");
       await expect(page.getByTestId("my-juggles")).toHaveText("1,000 yours · best 50");
     },
   },
@@ -190,7 +177,7 @@ for (const { from, to, check } of [
   test(`juggle ${to.toLocaleString("en-US")} pays out its reward`, { tag: "@draw" }, async ({ page }) => {
     await begin(page, { total: from, best: 50 });
     const { w, h } = (await state(page)).area;
-    await page.evaluate(([x, y]) => window.__juggle.put(0, x, y), [Math.round(w / 3), Math.round(h * 0.7)]);
+    await page.evaluate(([x, y]) => window.__juggle!.put(0, x, y), [Math.round(w / 3), Math.round(h * 0.7)]);
     await page.mouse.click(Math.round(w / 3), Math.round(h * 0.7));
     expect((await state(page)).juggles).toBe(1);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("juggles")!).total)).toBe(to);

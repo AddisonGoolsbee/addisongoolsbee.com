@@ -4,13 +4,12 @@ import { changelog, nameEl, navButton, openHome, waitForEntrance } from "../supp
 
 declare global {
   interface Window {
-    __sfx: { fired: string[]; state: () => AudioContextState | null };
     __contexts: number;
   }
 }
 
-const fired = (page: Page) => page.evaluate(() => [...window.__sfx.fired]);
-const clear = (page: Page) => page.evaluate(() => void (window.__sfx.fired.length = 0));
+const fired = (page: Page) => page.evaluate(() => [...window.__sfx!.fired]);
+const clear = (page: Page) => page.evaluate(() => void (window.__sfx!.fired.length = 0));
 const expectFired = (page: Page, id: string) => expect.poll(() => fired(page)).toContain(id);
 
 test.beforeEach(async ({ context }) => {
@@ -34,10 +33,10 @@ test("nothing makes a sound or opens audio before the first gesture", async ({ p
   }
   await page.mouse.move(640, 400);
   await page.mouse.wheel(0, 200);
-  await page.waitForFunction(() => window.__sfx);
+  await page.waitForFunction(() => window.__sfx!);
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => window.__contexts)).toBe(0);
-  expect(await page.evaluate(() => window.__sfx.state())).toBeNull();
+  expect(await page.evaluate(() => window.__sfx!.state())).toBeNull();
   expect(await fired(page)).toEqual([]);
 });
 
@@ -46,7 +45,7 @@ test("the first press opens one context and every nav button sounds on hover and
   await navButton(page, "changelog").click();
   await expectFired(page, "ui.press");
   await expectFired(page, "panel.open");
-  expect(await page.evaluate(() => window.__sfx.state())).toBe("running");
+  expect(await page.evaluate(() => window.__sfx!.state())).toBe("running");
   await expect(changelog(page)).toBeVisible();
   await page.mouse.click(10, 500);
   await expect(changelog(page)).toBeHidden();
@@ -231,9 +230,9 @@ for (const [device, use] of [
     test("sound is on for a fresh visitor and the first press is heard", async ({ page }) => {
       await openHome(page);
       expect(await page.evaluate(() => localStorage.getItem("sound:muted"))).toBeNull();
-      expect(await page.evaluate(() => window.__sfx.state())).toBeNull();
+      expect(await page.evaluate(() => window.__sfx!.state())).toBeNull();
       await press(page);
-      await expect.poll(() => page.evaluate(() => window.__sfx.state())).toBe("running");
+      await expect.poll(() => page.evaluate(() => window.__sfx!.state())).toBe("running");
       await expectFired(page, "/sounds/clap.mp3");
       await expect(page.getByTestId("sound-toggle")).toHaveAttribute("aria-pressed", "false");
     });
@@ -260,7 +259,7 @@ for (const [device, use] of [
       await openHome(page, "/", null);
       await clear(page);
       await press(page);
-      await expect.poll(() => page.evaluate(() => window.__sfx.state())).toBe("running");
+      await expect.poll(() => page.evaluate(() => window.__sfx!.state())).toBe("running");
       await expectFired(page, "/sounds/clap.mp3");
       await expect(toggle).toHaveAttribute("aria-pressed", "false");
     });

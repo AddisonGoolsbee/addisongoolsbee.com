@@ -48,7 +48,6 @@ const LighthouseWorld: Component = () => {
     world = undefined;
   });
 
-  const stop = (e: Event) => e.stopPropagation();
 
   return (
     <div

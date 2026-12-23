@@ -35,8 +35,6 @@ const blurbStart = async (h) => {
 const typeQuiet = async (h, w) => {
   await h.page.keyboard.type(w, { delay: 140 });
 };
-const toasts = (h) =>
-  h.page.evaluate(() => [...document.querySelectorAll("[role=status], [data-toast], .toast")].map((e) => (e.textContent ?? "").trim().length).filter(Boolean));
 
 async function openSecrets(h) {
   const nav = await h.page.getByRole("button", { name: "secrets" }).first().boundingBox();
@@ -175,7 +173,7 @@ async function cookies(h) {
     if (!typed) {
       const shape = fresh.map((k) => {
         const v = now[k] ?? "";
-        return { store: k.split(":")[0], letters: (v.match(/[a-z]/gi) ?? []).length, digits: (v.match(/[0-9]/g) ?? []).length, spaces: (v.match(/\s/g) ?? []).length, punct: (v.match(/[!-/:-@[-`{-~]/g) ?? []).length, nonAscii: (v.match(/[^\x00-\x7f]/g) ?? []).length, only01: /^[01\s]+$/.test(v), hexish: /^[0-9a-f\s]+$/i.test(v) };
+        return { store: k.split(":")[0], letters: (v.match(/[a-z]/gi) ?? []).length, digits: (v.match(/[0-9]/g) ?? []).length, spaces: (v.match(/\s/g) ?? []).length, punct: (v.match(/[!-/:-@[-`{-~]/g) ?? []).length, nonAscii: (v.match(/\P{ASCII}/gu) ?? []).length, only01: /^[01\s]+$/.test(v), hexish: /^[0-9a-f\s]+$/i.test(v) };
       });
       h.mark("stopped at step " + step, { freshEntries: fresh.length, shape });
       await h.shot("stopped-" + step);
@@ -327,76 +325,7 @@ async function bottomWord(h) {
   h.mark("pocket at end", await plain(h));
 }
 
-async function phoneFace(h) {
-  await h.goto("/");
-  await blurbStart(h);
-  const pts = [
-    [195, 740],
-    [195, 690],
-  ];
-  for (const [k, pt] of pts.entries()) {
-    const el = await h.page.evaluate(([x, y]) => {
-      const e = document.elementFromPoint(x, y);
-      return e && { tag: e.tagName, id: e.dataset?.testid ?? "", cls: String(e.className).slice(0, 40) };
-    }, pt);
-    h.mark("under finger " + k, el);
-    for (let i = 0; i < 3; i++) {
-      await h.tap(...pt);
-      await h.sleep(150);
-    }
-    await h.sleep(1500);
-    await h.shot("triple-" + k);
-    const st = await h.page.evaluate(() => {
-      const a = document.activeElement;
-      return { tag: a?.tagName, type: a?.getAttribute("type"), mode: a?.getAttribute("inputmode"), vv: Math.round(visualViewport?.height ?? 0) };
-    });
-    h.mark("after triple tap " + k, st);
-    if (st.tag === "INPUT" || st.tag === "TEXTAREA") {
-      await h.type("moon", 160);
-      await h.sleep(300);
-      await h.page.keyboard.press("Enter");
-      await h.sleep(2500);
-      await h.shot("typed-moon");
-      h.mark("pocket after moon", await plain(h));
-      h.mark("moon box", await boxOf(h, "moon"));
-      break;
-    }
-  }
-}
 
-async function homeSpeaker(h) {
-  await h.goto("/");
-  await blurbStart(h);
-  const census = async (label) => {
-    const r = await h.page.evaluate(() => {
-      const out = { speakers: [], pouch: null };
-      const walk = (root) => {
-        for (const el of root.querySelectorAll("*")) {
-          if (el.shadowRoot) walk(el.shadowRoot);
-          const r = el.getBoundingClientRect();
-          if (r.width < 2) continue;
-          const cs = getComputedStyle(el);
-          if (cs.visibility === "hidden" || cs.display === "none" || +cs.opacity === 0) continue;
-          const b = [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)];
-          if (el.dataset?.testid === "sound-toggle") out.speakers.push(b);
-          if (el.dataset?.testid === "pocket-pouch") out.pouch = b;
-        }
-      };
-      walk(document);
-      return out;
-    });
-    h.mark(label, r);
-    await h.shot(label.replace(/\W+/g, "-"));
-  };
-  await census("home before any click");
-  await h.click(300, 600, { steps: 5 });
-  await h.sleep(1500);
-  await census("home after a click on the sky");
-  await h.page.mouse.click(5, h.H - 10);
-  await h.type("moon", 140);
-  await h.sleep(2500);
-  await census("home after the moon word");
-}
 
 export const sessions = [
   { name: "bottom-word", audio: true, run: bottomWord },

@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import { Vector3 } from "three";
 import { BUBBLE, R_NECK, R_WALL, R_WATER, inward, rOf, radial } from "../../src/worlds/inside/layout";
 import { createPhysics, stepBubbles } from "../../src/worlds/inside/physics";
 import { CORK, GROTTO, JAR, mountHidden } from "../../src/worlds/inside/hidden";

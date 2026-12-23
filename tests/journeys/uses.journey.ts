@@ -53,9 +53,9 @@ test("the Holey Token, taken from the pocket and clicked on the station vending 
   await seed(page, ["station"], ["token"], { "station:v1": JSON.stringify({ airlock: true, pried: false, bay: false, on: [] }) });
   await page.goto("/station");
   await expect(page.getByTestId("station")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
-  await page.evaluate(() => (window as unknown as { __station: { skipIntro(): void } }).__station.skipIntro());
+  await page.evaluate(() => window.__station!.skipIntro());
   await expect(page.getByTestId("station")).toHaveAttribute("data-mode", "play");
-  const call = (fn: string, ...args: unknown[]) => page.evaluate(([f, a]) => (window as unknown as { __station: Record<string, (...x: unknown[]) => unknown> }).__station[f as string](...(a as unknown[])), [fn, args] as const);
+  const call = (fn: string, ...args: unknown[]) => page.evaluate(([f, a]) => (window.__station![f as string] as (...a: unknown[]) => unknown)(...(a as unknown[])), [fn, args] as const);
   await call("place", [-0.3, 0, -10.6], 0, 0);
   await call("face", [-0.3, 1.6, 0]);
   await play.capture();
@@ -82,9 +82,8 @@ test("the Stopped Watch, taken from the pocket, used with E at a vault version d
   await play.capture();
   await frames(page, "watch-before");
   await take(page, play, "watch");
-  type V = { doorSpot(r: string): { x: number; z: number; yaw: number }; teleport(x: number, z: number, yaw: number): void; facePoint(x: number, y: number, z: number): void; point(id: string): [number, number, number] };
   await page.evaluate(() => {
-    const v = (window as unknown as { __vault: V }).__vault;
+    const v = window.__vault!;
     const s = v.doorSpot("/v1_0");
     v.teleport(s.x, s.z, s.yaw);
     v.facePoint(...v.point("/v1_0"));

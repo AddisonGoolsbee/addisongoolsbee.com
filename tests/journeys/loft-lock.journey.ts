@@ -13,8 +13,8 @@ const SIZES = [
 type P = [number, number, number];
 type Moon = { loft(): { arrive: P; end: P; up: P }; finds(): { open: boolean; rattles: number; leaf: P }; stand(p: P, t: P): void; face(p: P): void };
 const moon = <T>(page: Page, fn: (m: Moon, a: unknown) => T, arg?: unknown) => page.evaluate(([f, a]) => new Function("m", "a", `return (${f})(m, a)`)((window as unknown as { __moon: Moon }).__moon, a), [fn.toString(), arg] as const) as Promise<T>;
-const lockAt = (page: Page) => page.evaluate(() => (window as unknown as { __lockAt: Record<string, () => P> }).__lockAt["moon-loft"]());
-const fired = (page: Page) => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired.slice());
+const lockAt = (page: Page) => page.evaluate(() => window.__lockAt!["moon-loft"]());
+const fired = (page: Page) => page.evaluate(() => window.__sfx!.fired.slice());
 const hover = (page: Page) => page.getByTestId("moon-world").getAttribute("data-hover");
 
 async function frames(page: Page, name: string) {

@@ -111,13 +111,20 @@ export function stopJuggle() {
 
 export const currentRun = () => current;
 
-if (import.meta.env.DEV)
-  (window as unknown as { __juggle: object }).__juggle = {
-    configure: (o: StartOptions) => (defaults = o),
-    start: (o?: StartOptions) => startJuggle(o).then((r) => !!r),
-    put: (id: number, x: number, y: number) => current?.put(id, x, y),
-    step: (ms: number) => current?.step(ms),
-    state: () => (current ? current.state() : null),
-    mode: () => mode(),
-    stop: stopJuggle,
-  };
+const probe = {
+  configure: (o: StartOptions) => (defaults = o),
+  start: (o?: StartOptions) => startJuggle(o).then((r) => !!r),
+  put: (id: number, x: number, y: number) => current?.put(id, x, y),
+  step: (ms: number) => current?.step(ms),
+  state: () => (current ? current.state() : null),
+  mode: () => mode(),
+  stop: stopJuggle,
+};
+
+declare global {
+  interface Window {
+    __juggle?: typeof probe;
+  }
+}
+
+if (import.meta.env.DEV) window.__juggle = probe;

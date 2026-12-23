@@ -833,7 +833,7 @@ test.describe("the moon", () => {
     await page.evaluate(() => {
       const w = window as unknown as { __vaultTop?: number };
       const sample = () => {
-        if (w.__vaultTop === undefined && window.__vault) w.__vaultTop = window.__vault.where().y;
+        if (w.__vaultTop === undefined && window.__vault!) w.__vaultTop = window.__vault!.where().y;
         requestAnimationFrame(sample);
       };
       sample();

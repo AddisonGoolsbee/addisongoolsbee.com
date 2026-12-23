@@ -2,19 +2,9 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
 import { audioReleased, markWorldBus } from "../support/audio";
 
-type Probe = {
-  stand(phi: number, z: number, r?: number): void;
-  facePoint(x: number, y: number, z: number): void;
-  face(id: string): void;
-  look(dx: number, dy: number): void;
-  turnCap(a: number): number | null;
-  colors(): number;
-  feet(): { r: number; phi: number; z: number; grounded: boolean };
-};
 
 declare global {
   interface Window {
-    __inside: Probe;
     __insideFrames: number;
     __audio: AudioContext[];
     __insideCanvas: HTMLCanvasElement;
@@ -57,12 +47,12 @@ async function aimAt(page: Page, x: number, y: number, face: () => Promise<void>
 
 test("the jug paints a drum of water and turns 1:1 with the mouse, with nothing explained", { tag: "@draw" }, async ({ page }) => {
   await open(page, { lock: true });
-  expect(await page.evaluate(() => window.__inside.colors())).toBeGreaterThan(12);
+  expect(await page.evaluate(() => window.__inside!.colors())).toBeGreaterThan(12);
   const yaw = async () => Number(await inside(page).getAttribute("data-yaw"));
   const before = await yaw();
-  await page.evaluate(() => window.__inside.look(100, 0));
+  await page.evaluate(() => window.__inside!.look(100, 0));
   await expect.poll(yaw).toBeCloseTo(before - 0.22, 2);
-  expect(await page.evaluate(() => window.__inside.feet().r)).toBeCloseTo(11, 0);
+  expect(await page.evaluate(() => window.__inside!.feet().r)).toBeCloseTo(11, 0);
   await expect(page.getByText(/press|click|walk up|WASD/i)).toHaveCount(0);
 });
 
@@ -70,8 +60,8 @@ test("a full jug in your arms breaks the surface and sinks you; letting go float
   await open(page);
   await aimAt(page, 640, 400, () =>
     page.evaluate(() => {
-      window.__inside.stand(-0.04, 5.9);
-      window.__inside.face("jug-full");
+      window.__inside!.stand(-0.04, 5.9);
+      window.__inside!.face("jug-full");
     }),
   );
   await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "jug-full");
@@ -79,19 +69,19 @@ test("a full jug in your arms breaks the surface and sinks you; letting go float
   await page.mouse.up();
   await expect(inside(page)).toHaveAttribute("data-held", "jug-full");
   await expect(inside(page)).toHaveAttribute("data-under", "true");
-  await expect.poll(() => page.evaluate(() => window.__inside.feet().r), { timeout: 10_000 }).toBeGreaterThan(13);
+  await expect.poll(() => page.evaluate(() => window.__inside!.feet().r), { timeout: 10_000 }).toBeGreaterThan(13);
   await page.keyboard.press("KeyE");
   await expect(inside(page)).toHaveAttribute("data-held", "");
   await expect(inside(page)).toHaveAttribute("data-under", "false", { timeout: 12_000 });
-  await expect.poll(() => page.evaluate(() => window.__inside.feet().r), { timeout: 8_000 }).toBeLessThan(11.3);
+  await expect.poll(() => page.evaluate(() => window.__inside!.feet().r), { timeout: 8_000 }).toBeLessThan(11.3);
 });
 
 test("the cap only gives the way its mirrored arrow points, then the air blows you out of the mouth beside the station jug", async ({ page }) => {
   await open(page);
   const face = () =>
     page.evaluate(() => {
-      window.__inside.stand(0, 29.3, 3.5);
-      window.__inside.facePoint(0, 0, 31);
+      window.__inside!.stand(0, 29.3, 3.5);
+      window.__inside!.facePoint(0, 0, 31);
     });
   await aimAt(page, 560, 400, face);
   await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "cap");
@@ -118,7 +108,7 @@ test("the cap only gives the way its mirrored arrow points, then the air blows y
   await aimAt(page, 640, 400, face);
   await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "cap");
   await page.evaluate(() => {
-    for (let i = 0; i < 40; i++) window.__inside.turnCap(0.4);
+    for (let i = 0; i < 40; i++) window.__inside!.turnCap(0.4);
   });
   await expect(inside(page)).toHaveAttribute("data-open", "true");
   await besideTheJug(page);
@@ -134,7 +124,7 @@ async function besideTheJug(page: Page) {
   await expect(station).toHaveAttribute("data-area", "hub");
   await expect(page.getByTestId("handoff-overlay")).toHaveCount(0);
   await expect(station).toHaveAttribute("data-grounded", "true");
-  const view = await page.evaluate(() => (window as unknown as { __station: { view(): { yaw: number; pitch: number } } }).__station.view());
+  const view = await page.evaluate(() => window.__station!.view());
   expect(view.pitch).toBeLessThan(-0.7);
   expect(await page.evaluate(() => (history.state as { handoff?: unknown } | null)?.handoff ?? null)).toBeNull();
 }
@@ -147,33 +137,32 @@ test("leaning into the open station jug drops you down its neck, and walking bac
   await page.goto("/station");
   const station = page.getByTestId("station");
   await expect(station).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
-  type Hook = { __station: { skipIntro(): void; place(p: number[], yaw: number, pitch: number): void; face(at: number[]): void } };
-  await page.evaluate(() => (window as unknown as Hook).__station.skipIntro());
+  await page.evaluate(() => window.__station!.skipIntro());
   await expect(station).toHaveAttribute("data-mode", "play");
   await page.mouse.move(640, 400);
   await page.evaluate((m) => {
-    const s = (window as unknown as Hook).__station;
+    const s = window.__station!;
     s.place([m[0] + 0.5, 0, m[2]], 0, 0);
     s.face(m);
   }, JUG_MOUTH);
   await page.waitForTimeout(150);
-  await page.evaluate((m) => (window as unknown as Hook).__station.face(m), JUG_MOUTH);
+  await page.evaluate((m) => window.__station!.face(m), JUG_MOUTH);
   await page.keyboard.down("KeyW");
   await page.waitForURL("**/inside", { timeout: 10_000 });
   await page.keyboard.up("KeyW");
   await expect(inside(page)).toHaveAttribute("data-ready", "1");
   await expect(inside(page)).toHaveAttribute("data-open", "true");
   await expect(page.getByTestId("handoff-overlay")).toHaveCount(0);
-  const first = await page.evaluate(() => window.__inside.feet());
+  const first = await page.evaluate(() => window.__inside!.feet());
   expect(first.z).toBeGreaterThan(24);
   expect(first.r).toBeLessThan(3.5);
-  await expect.poll(() => page.evaluate(() => window.__inside.feet().grounded), { timeout: 10_000 }).toBe(true);
-  const landed = await page.evaluate(() => window.__inside.feet());
+  await expect.poll(() => page.evaluate(() => window.__inside!.feet().grounded), { timeout: 10_000 }).toBe(true);
+  const landed = await page.evaluate(() => window.__inside!.feet());
   expect(landed.r).toBeGreaterThan(3.4);
   expect(landed.z).toBeLessThan(first.z);
   await page.evaluate(() => {
-    window.__inside.stand(0, 30.6, 3.5);
-    window.__inside.facePoint(0, -3, 40);
+    window.__inside!.stand(0, 30.6, 3.5);
+    window.__inside!.facePoint(0, -3, 40);
   });
   await page.keyboard.down("KeyW");
   await besideTheJug(page);
@@ -184,8 +173,8 @@ test("the drop floating on the axis goes in the pocket", async ({ page }) => {
   await open(page);
   await aimAt(page, 640, 400, () =>
     page.evaluate(() => {
-      window.__inside.stand(0.42, -3.7, 1.6);
-      window.__inside.face("drop");
+      window.__inside!.stand(0.42, -3.7, 1.6);
+      window.__inside!.face("drop");
     }),
   );
   await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "drop");
@@ -196,7 +185,7 @@ test("the drop floating on the axis goes in the pocket", async ({ page }) => {
 
 test("the drop used in the jug with the bottled lamplight carried makes a pocket rainbow", async ({ page }) => {
   await open(page, { pocket: { v: 1, items: ["inside-drop", "lamplight"], found: ["inside-drop", "lamplight"], held: "inside-drop" } });
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __pocket: { use(): boolean } }).__pocket.use()), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__pocket!.use()), { timeout: 10_000 }).toBe(true);
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /inside-rainbow/);
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /lamplight/);
 });

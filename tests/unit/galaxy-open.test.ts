@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { Group, Vector3 } from "three";
-import { CharacterController, Moves, World, flight, gravityAt, type MoveInput } from "../../src/engine/physics3d";
+import { CharacterController, Moves, World, gravityAt, type MoveInput } from "../../src/engine/physics3d";
 import { Look } from "../../src/engine/look";
 import type { Interact } from "../../src/engine/interact";
 import { createKit } from "../../src/worlds/galaxy/kit/art";

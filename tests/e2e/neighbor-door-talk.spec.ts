@@ -4,10 +4,10 @@ import { WELCOME } from "../../src/features/neighbor/dialogue";
 import { pageTime } from "../support/site";
 
 type Point = [number, number, number];
-type W = Record<string, any>;
+type W = { __moon: { neighbor(): { door: Point; intercom: Point; front: Point; yard: Point; up: Point; talk: string | null; skip(): void }; stand(p: number[], toward: number[]): void; face(p: number[]): void } };
 const SHOTS = process.env.NEIGHBOR_SHOTS;
 const world = (page: Page) => page.getByTestId("moon-world");
-const door = (page: Page) => page.evaluate(() => (window as W).__moon.neighbor()) as Promise<{ door: Point; intercom: Point; front: Point; yard: Point; up: Point; talk: string | null }>;
+const door = (page: Page) => page.evaluate(() => (window as unknown as W).__moon.neighbor()) as Promise<{ door: Point; intercom: Point; front: Point; yard: Point; up: Point; talk: string | null }>;
 const centre = (page: Page) => [page.viewportSize()!.width / 2, page.viewportSize()!.height / 2] as const;
 const bubble = (page: Page, id: string) =>
   page.evaluate((id) => {
@@ -37,10 +37,10 @@ test("once the door opens, his welcome stays at the intercom you're standing at,
   const rise = off.reduce((s, v, i) => s + v * d.up[i], 0);
   const atIntercom = d.front.map((v, i) => v + off[i] - rise * d.up[i]) as Point;
   const behind = atIntercom.map((v, i) => 2 * v - d.intercom[i]) as Point;
-  await page.evaluate(({ p, t }) => (window as W).__moon.stand(p, t), { p: atIntercom, t: d.intercom });
-  await page.waitForFunction(() => (window as W).__realm.stats().ready.includes("neighbor"), null, { timeout: 40_000 });
+  await page.evaluate(({ p, t }) => (window as unknown as W).__moon.stand(p, t), { p: atIntercom, t: d.intercom });
+  await page.waitForFunction(() => window.__realm!.stats().ready.includes("neighbor"), null, { timeout: 40_000 });
   await page.mouse.click(...centre(page));
-  await page.evaluate((p) => (window as W).__moon.face(p), d.intercom);
+  await page.evaluate((p) => (window as unknown as W).__moon.face(p), d.intercom);
   await page.mouse.move(...centre(page));
   await expect(world(page)).toHaveAttribute("data-hover", "neighbor-intercom");
   await page.mouse.click(...centre(page));
@@ -48,7 +48,7 @@ test("once the door opens, his welcome stays at the intercom you're standing at,
   await expect.poll(async () => (await bubble(page, "neighbor-talk")).shown).toBe(true);
   const box = (await bubble(page, "neighbor-talk")).at;
   await expect.poll(async () => {
-    await page.evaluate(() => (window as W).__moon.neighbor().skip());
+    await page.evaluate(() => (window as unknown as W).__moon.neighbor().skip());
     return (await door(page)).talk;
   }, { intervals: [40], timeout: 10_000 }).toBeFalsy();
   await expect(world(page)).toHaveAttribute("data-neighbor-door", "open", { timeout: 5_000 });
@@ -59,17 +59,17 @@ test("once the door opens, his welcome stays at the intercom you're standing at,
   expect(first.text.length > 0 && WELCOME.slice(0, 2).some((l) => l.text.startsWith(first.text))).toBe(true);
   await shot(page, "welcome-at-intercom");
 
-  await page.evaluate((p) => (window as W).__moon.face(p), behind);
+  await page.evaluate((p) => (window as unknown as W).__moon.face(p), behind);
   await expect.poll(async () => (await bubble(page, "house-talk")).shown).toBe(false);
   const held = (await bubble(page, "house-talk")).text;
   await pageTime(page, 2_500);
   expect((await bubble(page, "house-talk")).text).toBe(held);
 
-  await page.evaluate((p) => (window as W).__moon.face(p), d.intercom);
+  await page.evaluate((p) => (window as unknown as W).__moon.face(p), d.intercom);
   await expect.poll(async () => bubble(page, "house-talk")).toMatchObject({ shown: true, at: box });
 
-  await page.evaluate(({ p, t }) => (window as W).__moon.stand(p, t), { p: d.front, t: d.door });
-  await page.evaluate((p) => (window as W).__moon.face(p), d.door);
+  await page.evaluate(({ p, t }) => (window as unknown as W).__moon.stand(p, t), { p: d.front, t: d.door });
+  await page.evaluate((p) => (window as unknown as W).__moon.face(p), d.door);
   await expect.poll(async () => { const b = await bubble(page, "house-talk"); return b.shown && b.at !== box; }).toBe(true);
   await shot(page, "welcome-over-his-head");
 });

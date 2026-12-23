@@ -4,7 +4,6 @@ import type { ArcadeMount } from "../../types";
 import { BLOWN, BOARDS, dayOf, FLAG, Field, HIDDEN, LIVES, OPEN, PENALTY, type FieldEvent, type SizeId } from "./rules";
 
 type Mode = "menu" | "play" | "over" | "won";
-type Ctx = CanvasRenderingContext2D;
 
 const FONT = "Fredoka, Nunito, ui-rounded, sans-serif";
 const HOLD = 0.35;

@@ -28,7 +28,7 @@ const DOOR = { x: -9, z: 16 };
 const MID = Math.PI / 4;
 const lost = (page: Page) => page.getByTestId("lost");
 const num = async (page: Page, key: string) => Number(await lost(page).getAttribute(`data-${key}`));
-const found = (page: Page, id: string) => page.evaluate((x) => window.__pocket.found(x), id);
+const found = (page: Page, id: string) => page.evaluate((x) => window.__pocket!.found(x), id);
 const items = async (page: Page) => ((await page.getByTestId("pocket").getAttribute("data-items")) ?? "").split(" ");
 
 async function inFrames(page: Page, n: number, what: string, done: () => Promise<boolean>) {
@@ -64,8 +64,8 @@ async function open(page: Page) {
 
 async function walkIn(page: Page) {
   await page.evaluate((d) => {
-    window.__lost.stand(d.x, d.z - 1.6);
-    window.__lost.facePoint(d.x, 1.4, d.z + 6);
+    window.__lost!.stand(d.x, d.z - 1.6);
+    window.__lost!.facePoint(d.x, 1.4, d.z + 6);
   }, DOOR);
   await expect(lost(page)).toHaveAttribute("data-sphere", "out");
   await page.keyboard.down("KeyW");
@@ -76,8 +76,8 @@ async function walkIn(page: Page) {
 test("a second door at the edge of the lost and found opens onto a small round world", async ({ page }) => {
   await open(page);
   await page.evaluate((d) => {
-    window.__lost.stand(d.x, d.z - 3);
-    window.__lost.facePoint(d.x, 1.2, d.z + 4);
+    window.__lost!.stand(d.x, d.z - 3);
+    window.__lost!.facePoint(d.x, 1.2, d.z + 4);
   }, DOOR);
   await waitFrames(page, 6);
   expect(await page.evaluate(() => window.__sphere.instances)).toBeGreaterThan(20);
@@ -142,14 +142,14 @@ test("the ramp from under the deck climbs all the way round and comes out on top
   await waitFrames(page, 10);
   expect(await page.evaluate(() => window.__sphere.toward(0.6, 1.6))).toBe(true);
   expect(await page.evaluate(() => window.__sphere.reachable())).toBe(false);
-  const start = await page.evaluate(() => window.__lost.feet());
+  const start = await page.evaluate(() => window.__lost!.feet());
   expect(start[1]).toBeLessThan(0.2);
   expect(await found(page, "sphere-round")).toBe(false);
   await page.keyboard.down("KeyW");
-  await page.waitForFunction(() => window.__lost.feet()[1] > 2.9 || !window.__sphere.plan.belt.includes(window.__sphere.cell), undefined, { polling: "raf", timeout: 90_000 });
+  await page.waitForFunction(() => window.__lost!.feet()[1] > 2.9 || !window.__sphere.plan.belt.includes(window.__sphere.cell), undefined, { polling: "raf", timeout: 90_000 });
   await page.keyboard.up("KeyW");
   await waitFrames(page, 20);
-  const top = await page.evaluate(() => ({ feet: window.__lost.feet(), cell: window.__sphere.cell }));
+  const top = await page.evaluate(() => ({ feet: window.__lost!.feet(), cell: window.__sphere.cell }));
   expect(top.feet[1]).toBeGreaterThan(2.9);
   expect(top.cell).toBe(plan.deck);
   expect(await found(page, "sphere-round")).toBe(true);
@@ -171,12 +171,12 @@ test("walking back out through the hall puts you back on the lost and found floo
   await page.keyboard.down("KeyW");
   await waitFrames(page, 20);
   await page.keyboard.up("KeyW");
-  await page.evaluate(() => window.__lost.look(1428, 0));
+  await page.evaluate(() => window.__lost!.look(1428, 0));
   await page.keyboard.down("KeyW");
   await inFrames(page, 300, "back out", async () => (await lost(page).getAttribute("data-sphere")) === "out");
   await waitFrames(page, 20);
   await page.keyboard.up("KeyW");
-  const feet = await page.evaluate(() => window.__lost.feet());
+  const feet = await page.evaluate(() => window.__lost!.feet());
   expect(feet[2]).toBeLessThan(DOOR.z);
   expect(feet[1]).toBeGreaterThan(-0.2);
 });

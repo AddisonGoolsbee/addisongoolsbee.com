@@ -12,7 +12,7 @@ const SIZES = [
 
 type Spot = { id: string; path: string; key: string; world: string[]; place: (page: Page) => Promise<void> };
 
-const lockAt = (page: Page, id: string) => page.evaluate((x) => (window as unknown as { __lockAt: Record<string, () => number[]> }).__lockAt[x](), id);
+const lockAt = (page: Page, id: string) => page.evaluate((x) => window.__lockAt![x](), id);
 
 async function moonReady(page: Page) {
   await expect(page.getByTestId("moon-world")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
@@ -49,16 +49,16 @@ const SPOTS: Spot[] = [
     key: "key:arcade",
     world: ["vault"],
     place: async (page) => {
-      await page.waitForFunction(() => !!(window as unknown as { __vault?: unknown }).__vault, undefined, { timeout: 30_000 });
+      await page.waitForFunction(() => !!window.__vault, undefined, { timeout: 30_000 });
       await page.waitForTimeout(2000);
       await page.evaluate(() => {
-        const v = (window as unknown as { __vault: { doorSpot(r: string): { x: number; z: number; yaw: number }; teleport(x: number, z: number, yaw: number): void } }).__vault;
+        const v = window.__vault!;
         const s = v.doorSpot("/arcade");
         v.teleport(s.x, s.z, s.yaw);
       });
       await page.waitForTimeout(800);
       const q = await lockAt(page, "vault-freight");
-      await page.evaluate((p) => (window as unknown as { __vault: { facePoint(x: number, y: number, z: number): void } }).__vault.facePoint(p[0], p[1], p[2]), q);
+      await page.evaluate((p) => window.__vault!.facePoint(p[0], p[1], p[2]), q);
     },
   },
   {
@@ -68,9 +68,9 @@ const SPOTS: Spot[] = [
     world: ["arcade"],
     place: async (page) => {
       await expect(page.getByTestId("arcade")).toHaveAttribute("data-room", "ready", { timeout: 30_000 });
-      await page.evaluate(() => (window as unknown as { __arcade: { standDock(d: number): void } }).__arcade.standDock(3.4));
+      await page.evaluate(() => window.__arcade!.standDock(3.4));
       await page.waitForTimeout(600);
-      await page.evaluate(() => (window as unknown as { __arcade: { aim(p: string): void } }).__arcade.aim("lock:arcade-freight"));
+      await page.evaluate(() => window.__arcade!.aim("lock:arcade-freight"));
     },
   },
   {
@@ -82,12 +82,12 @@ const SPOTS: Spot[] = [
       await expect(page.getByTestId("arcade")).toHaveAttribute("data-room", "ready", { timeout: 30_000 });
       const q = await lockAt(page, "arcade-launch");
       await page.evaluate((p) => {
-        const a = (window as unknown as { __arcade: { goto(x: number, y: number, z: number, yaw: number, pitch: number): void } }).__arcade;
+        const a = window.__arcade!;
         const n = Math.hypot(p[0], p[2]) || 1;
         a.goto(p[0] - (p[0] / n) * 2.4, p[1] - 1.3, p[2] - (p[2] / n) * 2.4, 0, 0);
       }, q);
       await page.waitForTimeout(800);
-      await page.evaluate(() => (window as unknown as { __arcade: { aim(p: string): void } }).__arcade.aim("lock:arcade-launch"));
+      await page.evaluate(() => window.__arcade!.aim("lock:arcade-launch"));
     },
   },
 ];

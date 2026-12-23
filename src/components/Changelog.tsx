@@ -31,12 +31,12 @@ const ChangelogVersionCard: Component<VersionProps> = (props) => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const isActive = props.url === "" ? location.pathname === "/" : location.pathname.endsWith(`/${props.url}`);
+  const isActive = () => props.url === "" ? location.pathname === "/" : location.pathname.endsWith(`/${props.url}`);
 
   return (
     <button
-      data-testid={isActive ? "changelog-card-active" : "changelog-card"}
-      class={`paper press px-4 pt-3 pb-3.5 select-none rounded-2xl mb-4 cursor-pointer block w-full text-left ${isActive ? "ring-on" : ""}`}
+      data-testid={isActive() ? "changelog-card-active" : "changelog-card"}
+      class={`paper press px-4 pt-3 pb-3.5 select-none rounded-2xl mb-4 cursor-pointer block w-full text-left ${isActive() ? "ring-on" : ""}`}
       onClick={() => {
         const targetPath = props.url ? `/${props.url}` : "/";
         const shouldRecurse = props.onRecursionClick && location.pathname === targetPath;
@@ -226,7 +226,7 @@ const Changelog: Component<Props> = (props) => {
             data-testid="changelog-dimmer"
             class="absolute w-full h-full top-0 left-0 bg-space z-[2500] opacity-50"
             onClick={toggleChangelog}
-          ></div>
+           />
         )}
       </Transition>
     </>

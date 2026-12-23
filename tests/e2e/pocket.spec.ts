@@ -4,7 +4,6 @@ import { secretMessage } from "../support/site";
 
 const host = (page: Page) => page.getByTestId("pocket");
 const pouch = (page: Page) => page.getByTestId("pocket-pouch");
-const items = (page: Page) => host(page).getAttribute("data-items");
 
 async function fresh(page: Page, path: string) {
   await page.addInitScript(() => performance.setResourceTimingBufferSize(5000));
@@ -40,7 +39,7 @@ const threeLoaded = (page: Page) =>
   page.evaluate(() => performance.getEntriesByType("resource").some((e) => /\/three(\.module)?\.js|deps\/three/.test(e.name)));
 
 const found = (page: Page, id: string) =>
-  expect.poll(() => page.evaluate((x) => (window as unknown as { __pocket: { found(id: string): boolean } }).__pocket.found(x), id)).toBe(true);
+  expect.poll(() => page.evaluate((x) => window.__pocket!.found(x), id)).toBe(true);
 
 async function open(page: Page) {
   if ((await host(page).getAttribute("data-open")) !== "1") await pouch(page).click();

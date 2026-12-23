@@ -392,8 +392,8 @@ test("Locket by hand", async ({ page }) => {
 });
 
 const ebb = (page: Page) =>
-  page.evaluate(async () => {
-    const m = await import(/* @vite-ignore */ "/src/worlds/galaxy/planets/ewer.ts");
+  page.evaluate(async (source) => {
+    const m = (await import(/* @vite-ignore */ source)) as typeof import("../../src/worlds/galaxy/planets/ewer");
     const now = Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset.t);
     const path = Array.from({ length: 27 }, (_, i) => m.ground(m.around(24 + i * 5, 20)).at);
     const lag = path.map((_, i) => (1.3 * path.slice(1, i + 1).reduce((a, q, k) => a + q.distanceTo(path[k]), 0)) / 5.6 + 1.5);
@@ -403,7 +403,7 @@ const ebb = (page: Page) =>
     });
     for (let d = 0; d < 12; d += 0.1) if (dry(now + d)) return d;
     return -1;
-  });
+  }, "/src/worlds/galaxy/planets/ewer.ts");
 
 test("Ewer by hand", async ({ page }) => {
   const p = new Pilot(page, "ewer");

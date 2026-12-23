@@ -34,7 +34,7 @@ async function clicks(h) {
   await h.click(...centre(ch));
   await h.sleep(2500);
   await h.shot("changelog");
-  const chItems = await h.census("changelog");
+  await h.census("changelog");
   h.mark("changelog text", (await h.text()).slice(0, 800));
   await h.wheel(500, 4, 300);
   await h.sleep(800);

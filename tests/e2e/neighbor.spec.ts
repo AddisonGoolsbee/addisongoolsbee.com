@@ -21,7 +21,7 @@ interface Probe {
 const SHOTS = process.env.NEIGHBOR_SHOTS;
 const world = (page: Page) => page.getByTestId("moon-world");
 const door = (page: Page) => page.evaluate(() => (window as unknown as { __moon: Probe }).__moon.neighbor()) as Promise<Omit<Door, "skip">>;
-const pocket = (page: Page, fn: "give" | "hold", id: string) => page.evaluate(([fn, id]) => (window as any).__pocket[fn](id), [fn, id] as const);
+const pocket = (page: Page, fn: "give" | "hold", id: string) => page.evaluate(([fn, id]) => window.__pocket![fn](id), [fn, id] as const);
 const centre = (page: Page) => [page.viewportSize()!.width / 2, page.viewportSize()!.height / 2] as const;
 async function holdLetter(page: Page, id: string) {
   await pocket(page, "hold", id);
@@ -69,7 +69,7 @@ test("a hundred and two thousand four hundred high fives mail a noise complaint"
   await shot(page, "letter-complaint");
   await page.getByTestId("neighbor-letter-close").click();
   await expect(letter).toHaveCount(0, { timeout: 3_000 });
-  expect(await page.evaluate(() => (window as any).__pocket.found("neighbor-noise-complaint"))).toBe(true);
+  expect(await page.evaluate(() => window.__pocket!.found("neighbor-noise-complaint"))).toBe(true);
 });
 
 test("a visitor already past both rungs gets the complaint on the next press and the cease and desist on the one after", async ({ page }) => {
@@ -86,7 +86,7 @@ test("a visitor already past both rungs gets the complaint on the next press and
   await expect(letter).toHaveAttribute("data-phase", "open", { timeout: 6_000 });
   await page.getByTestId("neighbor-letter-close").click();
   await expect(letter).toHaveCount(0, { timeout: 3_000 });
-  expect(await page.evaluate(() => (window as any).__pocket.found("neighbor-cease-and-desist"))).toBe(false);
+  expect(await page.evaluate(() => window.__pocket!.found("neighbor-cease-and-desist"))).toBe(false);
   await press.click();
   await expect(letter).toHaveAttribute("data-letter", "cease");
   await expect(secretMessage(page)).toHaveText("Something came in the mail. It looks official.");
@@ -125,7 +125,7 @@ test("the neighbor talks through the intercom, opens the door after the cease an
 
   await pocket(page, "give", "neighbor-cease-and-desist");
   await holdLetter(page, "neighbor-cease-and-desist");
-  await page.waitForFunction(() => (window as any).__realm.stats().ready.includes("neighbor"), null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.__realm!.stats().ready.includes("neighbor"), null, { timeout: 30_000 });
   await knock(page, "cease");
   await talkThrough(page);
   await expect(world(page)).toHaveAttribute("data-neighbor-door", "open", { timeout: 15_000 });
@@ -157,7 +157,7 @@ test("one million six hundred thirty eight thousand four hundred claps mail a po
   await expect(page.getByTestId("neighbor-postcard-back")).toContainText("Left the door open. Still don't.");
   await page.getByTestId("neighbor-postcard-close").click();
   await expect(card).toHaveCount(0, { timeout: 3_000 });
-  expect(await page.evaluate(() => (window as any).__pocket.found("neighbor-postcard"))).toBe(true);
+  expect(await page.evaluate(() => window.__pocket!.found("neighbor-postcard"))).toBe(true);
 });
 
 test("after the postcard the moon house is empty and walled in at the back, with no way on to his planet", async ({ page }) => {
@@ -169,17 +169,17 @@ test("after the postcard the moon house is empty and walled in at the back, with
   });
   await page.goto("/neighbor");
   const root = page.getByTestId("neighbor-house");
-  await page.waitForFunction(() => !!(window as any).__house, null, { timeout: 30_000 });
+  await page.waitForFunction(() => !!window.__house, null, { timeout: 30_000 });
   await expect(root).toHaveAttribute("data-house", "empty");
   await page.mouse.click(...centre(page));
   await page.evaluate(() => {
-    (window as any).__house.stand(0, 0, -5.6);
-    (window as any).__house.face(0, 1.5, -12);
+    window.__house!.stand(0, 0, -5.6);
+    window.__house!.face(0, 1.5, -12);
   });
   await shot(page, "empty-house");
   await page.keyboard.down("KeyW");
   await page.waitForTimeout(2500);
   await page.keyboard.up("KeyW");
   await expect(page).toHaveURL(/\/neighbor$/);
-  expect((await page.evaluate(() => (window as any).__house.feet()))[2]).toBeGreaterThan(-6.9);
+  expect((await page.evaluate(() => window.__house!.feet()))[2]).toBeGreaterThan(-6.9);
 });

@@ -72,7 +72,7 @@ export function pressAll(p: Probe, pick: (t: Target) => boolean, o: { force?: bo
         t.grip.move(0.12);
         p.tick(DT, false);
       }
-      t.grip.end?.();
+      t.grip.end?.(false);
     }
     const seen = new Set<string>();
     for (let i = 0; i < 30; i++) {

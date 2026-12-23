@@ -26,7 +26,7 @@ function edge(k: Kit) {
     m.position.set(x0 + 0.1 + hash(i, 3, 9) * (x1 - x0 - 0.2), 0.003, z0 + 0.1 + hash(i, 4, 9) * (z1 - z0 - 0.2));
     if (m.position.z < END_Z) k.group.add(m);
   }
-  const [x0, x1, z0, z1] = GLASS[2];
+  const [x0, x1, z0] = GLASS[2];
   k.spot("lost-void", { center: new Vector3((x0 + x1) / 2, 0.4, z0 + 1), size: new Vector3(x1 - x0, 1, 2) }, LEDGE.clone().setY(0.6));
 }
 
@@ -107,7 +107,6 @@ export const ISLAND = { x0: LIP.x - 7.6, x1: LIP.x - 2, z: SLIDE.z, d: 3.4, top:
 function slide(k: Kit) {
   const { pieces } = slidePath();
   for (const { at, angle, length, roof } of pieces) {
-    const t = new Vector3(-Math.cos(angle), Math.sin(angle), 0);
     const n = new Vector3(Math.sin(angle), Math.cos(angle), 0);
     const q = new Quaternion().setFromAxisAngle(Z, Math.PI - angle);
     k.solid([length + 1.2, 0.8, SLIDE.w], at.clone().addScaledVector(n, -0.4), "#b9c0cf", { q, outline: false, friction: 0 });

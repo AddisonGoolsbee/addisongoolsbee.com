@@ -212,7 +212,7 @@ test("wick: a water jug still picks up and throws", async ({ page, play }) => {
 });
 
 async function stillYaw(page: Page) {
-  const read = () => page.evaluate(() => [(window as unknown as { __look: { yaw: number } }).__look.yaw, Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")?.dataset.frame ?? 0)]);
+  const read = () => page.evaluate(() => [window.__look!.yaw, Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")?.dataset.frame ?? 0)]);
   let [last, since] = await read();
   await expect
     .poll(

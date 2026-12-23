@@ -16,6 +16,12 @@ import { gameStation, homeStation, layout, type Station } from "./room/stations"
 import { clearBests, formatDate, formatRecord, readBest, recordBest, storedBest, storedBestDate } from "./scores";
 import type { ArcadeHost, ArcadeLegend, ArcadeMeta, ArcadeMount } from "./types";
 
+declare global {
+  interface Window {
+    __arcade?: Room["probe"];
+  }
+}
+
 function devStubs(): ArcadeGame[] {
   const w = window as unknown as { __arcadeStubs?: number; __arcadeStubFrames?: number };
   const mount: ArcadeMount = (root) => {
@@ -263,7 +269,7 @@ const Arcade: Component = () => {
         handoff: (route, h) => leave(navigate, route, h, canvas),
         rendered: dissolve,
       });
-      if (import.meta.env.DEV) (window as unknown as { __arcade: Room["probe"] }).__arcade = room.probe;
+      if (import.meta.env.DEV) window.__arcade = room.probe;
       setRoomReady(true);
     });
   });
@@ -319,7 +325,7 @@ const Arcade: Component = () => {
     gone = true;
     window.removeEventListener("keydown", onKey);
     room?.dispose();
-    if (import.meta.env.DEV) delete (window as unknown as { __arcade?: unknown }).__arcade;
+    if (import.meta.env.DEV) delete window.__arcade;
   });
 
   const Scores = () => (

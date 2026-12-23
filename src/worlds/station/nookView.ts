@@ -187,12 +187,11 @@ export function createNookView(scene: THREE.Scene, pried: boolean, hooks: NookHo
   ration.visible = !hooks.hasRation();
   group.add(ration);
 
-  const papers = (["lodger", "map", "moon"] as const).map((kind, i) => {
+  (["lodger", "map", "moon"] as const).forEach((kind, i) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.46), new THREE.MeshBasicMaterial({ map: drawing(kind), color: "#c8b8a8" }));
     m.position.set(-6.6 + i * 1.0, 1.45 + (i % 2) * 0.12, -12.48);
     m.rotation.z = (i - 1) * 0.06;
     group.add(m);
-    return m;
   });
 
   const lights: THREE.Mesh[] = [];

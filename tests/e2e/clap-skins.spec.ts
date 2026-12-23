@@ -3,7 +3,7 @@ import { openHome, secretMessage, settled } from "../support/site";
 import type { Page } from "@playwright/test";
 
 const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
-const fired = (page: Page) => page.evaluate(() => (window as any).__sfx.fired as string[]);
+const fired = (page: Page) => page.evaluate(() => window.__sfx!.fired as string[]);
 const heard = async (page: Page, id: string) => (await fired(page)).filter((s) => s === id).length;
 const RUNGS = [25, 100, 400, 1600, 6400, 25_600].map((n) => `high-five-${n}`);
 const from = (page: Page, n: number, items: string[] = []) =>

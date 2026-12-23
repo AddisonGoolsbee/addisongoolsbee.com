@@ -43,7 +43,7 @@ test("the Clappy Plant pops its pot up and grows to its height on load", async (
   const seen = (await samples(page)).flatMap((s) => (s.plant ? [s.plant] : []));
   expect(seen[0]).toEqual([0, "1"]);
   expect(seen.some(([h, e]) => e === "1" && h > 100 && h < 850)).toBe(true);
-  const [px, py] = await page.evaluate(() => (window as any).__plant.point("pot"));
+  const [px, py] = await page.evaluate(() => window.__plant!.point("pot"));
   const floor = await page.getByTestId("backstage-corner").evaluate((el) => Math.round(el.getBoundingClientRect().top));
   const fit = plantFit(1440, 900);
   expect(px).toBe(1440 - potRight(fit));

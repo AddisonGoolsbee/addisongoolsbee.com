@@ -10,7 +10,7 @@ const SIZES: [number, number][] = [
 const LETTERS = { complaint: "neighbor-noise-complaint", cease: "neighbor-cease-and-desist", invite: "neighbor-invitation", thanks: "neighbor-thank-you-note" } as const;
 const POSTCARD = "neighbor-postcard";
 
-const hold = (page: Page, id: string | null) => page.evaluate((id) => (window as any).__pocket.hold(id), id);
+const hold = (page: Page, id: string | null) => page.evaluate((id) => window.__pocket!.hold(id), id);
 const settle = (page: Page) =>
   page.evaluate(async () => {
     const mine = document.getAnimations().filter((a) => ((a.effect as KeyframeEffect | null)?.target as Element | null)?.closest("[data-testid=neighbor-letters], [data-testid=neighbor-postcards]"));
@@ -104,8 +104,8 @@ for (const [w, h] of SIZES) {
   test(`every letter and the postcard fit on paper at ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto("/");
-    await page.waitForFunction(() => !!(window as any).__pocket?.item("neighbor-postcard"));
-    await page.evaluate((ids) => ids.forEach((id) => (window as any).__pocket.give(id)), [...Object.values(LETTERS), POSTCARD]);
+    await page.waitForFunction(() => !!window.__pocket?.item("neighbor-postcard"));
+    await page.evaluate((ids) => ids.forEach((id) => window.__pocket!.give(id)), [...Object.values(LETTERS), POSTCARD]);
     await expect(page.getByTestId("pocket")).toHaveCount(1);
     const rows: Record<string, Fit> = {};
     for (const [letter, id] of Object.entries(LETTERS)) {
@@ -144,8 +144,8 @@ for (const [w, h] of SIZES) {
 
 test("tapping outside folds a letter away and it opens again from the pocket", async ({ page }) => {
   await page.goto("/");
-  await page.waitForFunction(() => !!(window as any).__pocket?.item("neighbor-postcard"));
-  await page.evaluate((id) => (window as any).__pocket.give(id), LETTERS.complaint);
+  await page.waitForFunction(() => !!window.__pocket?.item("neighbor-postcard"));
+  await page.evaluate((id) => window.__pocket!.give(id), LETTERS.complaint);
   await expect(page.getByTestId("pocket")).toHaveCount(1);
   await hold(page, LETTERS.complaint);
   const view = page.getByTestId("neighbor-letter");

@@ -1,23 +1,9 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
 
-declare global {
-  interface Window {
-    __projects?: {
-      flyTo(yaw: number, pitch: number): void;
-      tile(repo: number): { x: number; y: number; size: number; front: boolean };
-      port(): { x: number; y: number; front: boolean };
-      gap(): { lon: number; lat: number };
-      ball(): { x: number; y: number; r: number; front: boolean };
-      draw(): void;
-    };
-    __pocket: { found(id: string): boolean };
-  }
-}
-
 const root = (page: Page) => page.getByTestId("projects");
 const canvas = (page: Page) => page.getByTestId("projects-canvas");
-const found = (page: Page, id: string) => page.evaluate((x) => window.__pocket.found(x), id);
+const found = (page: Page, id: string) => page.evaluate((x) => window.__pocket!.found(x), id);
 
 async function settle(page: Page) {
   await expect(canvas(page)).toHaveAttribute("data-still", "true", { timeout: 20_000 });

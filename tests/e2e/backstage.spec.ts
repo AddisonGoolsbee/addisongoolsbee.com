@@ -434,7 +434,7 @@ test("the stage door round trip: through to the moon's catwalk and back through 
   const pushed = await recordPushes(page);
   await openHome(page);
   await turnAround(page);
-  await page.evaluate(() => (window as unknown as { __pocket: { hold(id: string): void } }).__pocket.hold("key:moon"));
+  await page.evaluate(() => window.__pocket!.hold("key:moon"));
   await page.getByTestId("backstage-stage-door").click();
   await page.waitForURL("**/moon", SETTLE);
   const moon = page.getByTestId("moon-world");

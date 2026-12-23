@@ -656,7 +656,7 @@ describe("interact", () => {
   });
 
   it("on touch, a tap acts on what was tapped and a drag on a grip turns it without moving the stick", () => {
-    const { root, interact, crate, look, surface } = scene();
+    const { interact, crate, look, surface } = scene();
     look.locked = false;
     const acted: string[] = [];
     interact.register({ id: "crate", label: "Crate", object: crate, act: () => acted.push("tap") });

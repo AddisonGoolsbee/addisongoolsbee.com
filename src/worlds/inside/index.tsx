@@ -4,7 +4,11 @@ import HomePill from "../../components/HomePill";
 import { dissolve, leave, take } from "../../engine/handoff";
 import { createInside, type Inside, type InsideStatus } from "./world";
 
-type Hook = { __inside?: Inside["probe"] };
+declare global {
+  interface Window {
+    __inside?: Inside["probe"];
+  }
+}
 
 const InsideWorld = () => {
   let root!: HTMLDivElement;
@@ -32,13 +36,13 @@ const InsideWorld = () => {
     });
     root.dataset.ready = "1";
     requestAnimationFrame(() => setFade((f) => ({ ...f, opacity: 0, ms: reduced ? 0 : 1200 })));
-    if (import.meta.env.DEV) (window as unknown as Hook).__inside = inside.probe;
+    if (import.meta.env.DEV) window.__inside = inside.probe;
   });
 
   onCleanup(() => {
     inside?.dispose();
     inside = null;
-    if (import.meta.env.DEV) delete (window as unknown as Hook).__inside;
+    if (import.meta.env.DEV) delete window.__inside;
   });
 
   const stop = (e: Event) => e.stopPropagation();

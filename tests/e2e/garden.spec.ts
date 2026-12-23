@@ -9,8 +9,8 @@ interface PlantState {
   dead: number;
 }
 const station = (page: Page) => page.getByTestId("station");
-const call = <T>(page: Page, fn: string, ...args: unknown[]) => page.evaluate(([f, a]) => (window.__station as unknown as Record<string, (...x: unknown[]) => T>)[f as string](...(a as unknown[])), [fn, args] as const);
-const garden = <T>(page: Page, fn: string, ...args: unknown[]) => page.evaluate(([f, a]) => ((window.__station as unknown as { garden: Record<string, (...x: unknown[]) => T> }).garden[f as string](...(a as unknown[]))), [fn, args] as const);
+const call = <T>(page: Page, fn: string, ...args: unknown[]) => page.evaluate(([f, a]) => (window.__station! as unknown as Record<string, (...x: unknown[]) => T>)[f as string](...(a as unknown[])), [fn, args] as const);
+const garden = <T>(page: Page, fn: string, ...args: unknown[]) => page.evaluate(([f, a]) => ((window.__station! as unknown as { garden: Record<string, (...x: unknown[]) => T> }).garden[f as string](...(a as unknown[]))), [fn, args] as const);
 
 async function open(page: Page, store: Record<string, string> = {}) {
   await page.goto("/");
@@ -159,7 +159,7 @@ test.describe("garden", () => {
 
 test("standing on the pergola roof and on the glass each leave a mark in the pocket", async ({ page }) => {
   await open(page);
-  const found = () => page.evaluate(() => (window as unknown as { __pocket: { discovered(): string[] } }).__pocket.discovered());
+  const found = () => page.evaluate(() => window.__pocket!.discovered());
   await stand(page, [-3.7, 2.7, -21.7], [-2.9, 2.6, -22.0]);
   await expect.poll(found).toContain("garden-nest");
   expect(await found()).not.toContain("garden-roof");
@@ -182,11 +182,11 @@ test("a seed picked off the soil rides in the pocket and goes back into a bed", 
   await expect(station(page)).toHaveAttribute("data-hover", `garden-loose-${seed.id}`);
   await page.mouse.down();
   await page.mouse.up();
-  const pocket = () => page.evaluate(() => (window as unknown as { __pocket: { has(id: string): boolean } }).__pocket.has("garden-seed"));
+  const pocket = () => page.evaluate(() => window.__pocket!.has("garden-seed"));
   await expect.poll(pocket).toBe(true);
   expect((await loose()).some((l) => l.id === seed.id)).toBe(false);
   const known = new Set((await loose()).map((l) => l.id));
-  await page.evaluate(() => (window as unknown as { __pocket: { hold(id: string): void } }).__pocket.hold("garden-seed"));
+  await page.evaluate(() => window.__pocket!.hold("garden-seed"));
   await call(page, "face", await garden<V3>(page, "hostOf", [-3.4, 0.42, -11.6]));
   await frames(page, 2);
   await expect(station(page)).toHaveAttribute("data-hover", "garden-soil");
@@ -244,7 +244,7 @@ for (const [width, height] of [
       await expect.poll(() => garden<number>(page, "door")).toBeGreaterThan(0.3);
       await frames(page, 60);
       const tapped = await garden<number>(page, "door");
-      await page.evaluate(() => (window.__station as unknown as { garden: { openDoor(a: number): void } }).garden.openDoor(0.15));
+      await page.evaluate(() => (window.__station! as unknown as { garden: { openDoor(a: number): void } }).garden.openDoor(0.15));
       await aimDoor(page);
       await swipe(page, cdp, 0, -height * 0.3);
       await expect.poll(() => garden<number>(page, "door")).toBeGreaterThan(Math.min(0.6, tapped));

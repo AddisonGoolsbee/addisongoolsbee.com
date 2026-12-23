@@ -1,5 +1,5 @@
 import { toMoon, lock, turn } from "./common.mjs";
-import { navTo, hud, pose, TARGETS, sweep } from "./nav.mjs";
+import { navTo, hud, TARGETS, sweep } from "./nav.mjs";
 import { click } from "./moon3.mjs";
 import { pitchTo, seek } from "./r2finds.mjs";
 import { sessions as far } from "./r2far.mjs";

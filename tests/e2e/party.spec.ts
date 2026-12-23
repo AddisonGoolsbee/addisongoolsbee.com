@@ -42,7 +42,7 @@ test("party mode starts a 3D party, hides the blurb and turns off again", async 
   await expect(page.getByTestId("party-front")).toHaveCount(0);
   await expect(blurb(page)).toBeVisible();
   await expect(blurb(page).getByText(BLURB_OPENING, { exact: false })).toBeVisible();
-  expect(await page.evaluate(() => window.__party)).toBeUndefined();
+  expect(await page.evaluate(() => window.__party!)).toBeUndefined();
   await expect(page.getByTestId("party-confetti")).toHaveCount(0);
   await expect(page.getByTestId("moon")).toHaveCount(1);
   await expect(page.getByTestId("card-bell")).toBeVisible();
@@ -54,7 +54,7 @@ test("leaving eases out from mid breakout and survives fast toggling", async ({ 
   const plane = page.locator("[data-party-plane]");
   await expect.poll(() => plane.evaluate((el) => el.style.transform)).toContain("matrix3d");
   const button = navButton(page, "party");
-  const left = await button.evaluate((el) => (el.click(), { leaving: window.__party?.leaving() ?? -1, moon: document.querySelectorAll("[data-testid=moon]").length }));
+  const left = await button.evaluate((el: HTMLElement) => (el.click(), { leaving: window.__party?.leaving() ?? -1, moon: document.querySelectorAll("[data-testid=moon]").length }));
   expect(left.leaving).toBeGreaterThanOrEqual(0);
   expect(left.moon).toBe(0);
   await expect(page.getByTestId("party-container")).toHaveCount(0);
@@ -225,7 +225,7 @@ test("the party pauses with the tab, caps the pixel ratio and cleans up mid brea
   await navButton(page, "party").click();
   await expect(page.getByTestId("party-container")).toHaveCount(0);
   expect(await plane.evaluate((el) => el.style.transform)).toBe("");
-  expect(await page.evaluate(() => window.__party)).toBeUndefined();
+  expect(await page.evaluate(() => window.__party!)).toBeUndefined();
   await page.mouse.click(300, 400);
 
   await navButton(page, "party").click();

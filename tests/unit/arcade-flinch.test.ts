@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { ANTICIPATION, Flinch, HOLD, LIVES, plan, rivalMs, STAGES, STUN, type Side } from "../../src/worlds/arcade/games/flinch/rules";
+import { ANTICIPATION, Flinch, HOLD, LIVES, plan, rivalMs, STAGES, STUN, type Phase, type Side } from "../../src/worlds/arcade/games/flinch/rules";
 import { runBot, seeded, SKILLS, spread } from "./arcade-flinch-bots";
 
-function toSignal(f: Flinch, from: number) {
+function pass(f: Flinch, phase: Phase, from: number) {
   let now = from;
-  while (f.phase === "standoff") f.advance((now += 5));
+  while (f.phase === phase) f.advance((now += 5));
   return now;
 }
+
+const toSignal = (f: Flinch, from: number) => pass(f, "standoff", from);
 
 function startAt(round: number, seed = 3) {
   const f = new Flinch(seeded(seed));
@@ -14,9 +16,9 @@ function startAt(round: number, seed = 3) {
   let now = 0;
   while (f.round < round) {
     now = toSignal(f, now);
-    if (f.duel!.flare === "red") while (f.phase === "signal") f.advance((now += 5));
+    if (f.duel!.flare === "red") now = pass(f, "signal", now);
     else for (const s of f.duel!.sides) f.press(s, f.signalAt + 150, now + 150);
-    while (f.phase === "won") f.advance((now += 5));
+    now = pass(f, "won", now);
     f.take();
   }
   return { f, now };
@@ -68,18 +70,18 @@ describe("flinch", () => {
     expect(f.cause).toBe("early");
     expect(f.lives).toBe(LIVES - 1);
     let now = 50;
-    while (f.phase === "hit") f.advance((now += 5));
+    now = pass(f, "hit", now);
     expect(now - 50).toBeGreaterThanOrEqual(STUN * 1000);
     expect(f.phase).toBe("standoff");
     now = toSignal(f, now);
     const wrong = (["left", "right"] as Side[]).find((s) => !f.duel!.sides.includes(s))!;
     f.press(wrong, f.signalAt + 200, now + 200);
     expect(f.cause).toBe("wild");
-    while (f.phase === "hit") f.advance((now += 5));
+    now = pass(f, "hit", now);
     now = toSignal(f, now);
-    while (f.phase === "signal") f.advance((now += 5));
+    now = pass(f, "signal", now);
     expect(f.cause).toBe("slow");
-    while (f.phase === "hit") f.advance((now += 5));
+    now = pass(f, "hit", now);
     expect(f.phase).toBe("over");
     expect(f.lives).toBe(0);
   });
@@ -114,7 +116,7 @@ describe("flinch", () => {
       found = true;
       const score = f.score;
       const start = now;
-      while (f.phase === "signal") f.advance((now += 5));
+      now = pass(f, "signal", now);
       expect(f.phase).toBe("won");
       expect(now - start).toBeGreaterThanOrEqual(HOLD);
       expect(f.score).toBeGreaterThan(score);

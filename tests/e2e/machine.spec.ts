@@ -26,7 +26,7 @@ test("the useless machine sits in the secrets page, flips itself off ten times i
   await unlockMachine(page, false);
   await backToMachine(page, false);
   await flipTen(page, false);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("machine.off");
+  await expect.poll(() => page.evaluate(() => window.__sfx!.fired)).toContain("machine.off");
   await page.reload();
   await openSecrets(page, false);
   await expect(page.getByTestId("machine-word")).not.toBeEmpty();

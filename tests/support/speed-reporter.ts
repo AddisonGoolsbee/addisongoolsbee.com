@@ -14,7 +14,7 @@ export default class SpeedReporter implements Reporter {
     this.runs.push({ key: keyOf(project, test.location.file, titles), project, ms: result.duration, status: result.status, slack: Math.max(1, loadavg()[0] / cpus().length) });
   }
 
-  onEnd(result: FullResult) {
+  async onEnd(result: FullResult) {
     const slowest = [...this.runs].sort((a, b) => b.ms - a.ms);
     const ran = this.runs.filter((r) => r.status !== "skipped");
     const over = process.env.FULL

@@ -28,7 +28,7 @@ test("a find says what it gave or that you found something, never its own name, 
   await page.getByRole("button", { name: "Clap", exact: true }).click();
   await expect.poll(() => texts(page)).toContain("You got the Clappy Plant");
 
-  await page.evaluate(() => (window as any).__pocket.give("lint"));
+  await page.evaluate(() => window.__pocket!.give("lint"));
   await expect.poll(() => texts(page)).toContain("You found something.");
 
   await typeSecret(page, "moon");

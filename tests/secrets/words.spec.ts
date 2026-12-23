@@ -313,7 +313,7 @@ test.describe("from Addison's notes", () => {
     expect(text).toContain(normalize(word("gnome")));
     await say(page, word("gnome"));
     await expect(page.getByTestId("gnome")).toBeVisible();
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired), { timeout: 15_000 }).toContain("gnome.tune");
+    await expect.poll(() => page.evaluate(() => window.__sfx!.fired), { timeout: 15_000 }).toContain("gnome.tune");
   });
 
   test("ten kumquats bring the goose in upright", async ({ page }) => {
@@ -466,7 +466,7 @@ test.describe("from Addison's notes", () => {
     await expect(nameEl(page)).toHaveText(last.replace(/\b\w/g, (c) => c.toUpperCase()));
     await expect(blurb(page)).toContainText("Took you long enough");
     await expect(blurb(page)).not.toContainText("When I'm not coding");
-    const tunes = () => page.evaluate(() => (window as unknown as { __jukebox: { songs(): string[] } }).__jukebox.songs());
+    const tunes = () => page.evaluate(() => window.__jukebox!.songs());
     await expect.poll(tunes).toEqual(expect.arrayContaining(["moon-tune", "look-closer"]));
     await page.getByTestId("pocket-pouch").click();
     await expect(page.getByTestId("pocket-panel")).toBeVisible();

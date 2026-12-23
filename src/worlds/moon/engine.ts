@@ -526,73 +526,71 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   };
 
   physics.loose.forEach((l, i) => ctx.register(looseTarget(l, i, grabber, () => character.eye(world.alpha, eye), grab)));
-  [
-    ctx.register({
-      id: "flag",
-      object: flag.planted.group,
-      enabled: () => (!!flagMark || !!rideFlag) && !grabber.held,
-      act: () => {
-        flagMark = null;
-        rideFlag = null;
+  ctx.register({
+    id: "flag",
+    object: flag.planted.group,
+    enabled: () => (!!flagMark || !!rideFlag) && !grabber.held,
+    act: () => {
+      flagMark = null;
+      rideFlag = null;
+      restoreFlag();
+      sound.kick(2);
+      dirty = true;
+    },
+  });
+  ctx.register({
+    id: "dust",
+    object: view.mound,
+    assist: 0.8,
+    enabled: () => !grabber.held,
+    act: () => {
+      sound.plant();
+      moundVel = reducedMotion ? 0 : -4;
+      pocket.give("moon-dust");
+    },
+  });
+  ctx.register({
+    id: "mast",
+    object: hatchView.post,
+    enabled: () => !grabber.held && !onMast(),
+    act: () => {
+      if (!flagMark && !rideFlag && mode === "play") {
+        flagMark = { pos: mastFlag, fwd: mastAway };
+        flagDrop = 0;
         restoreFlag();
-        sound.kick(2);
+        sound.latch();
         dirty = true;
+        complete("flag");
+        pocket.unlock(FIND.mast);
+        return;
+      }
+      mastRing = 1;
+      sound.clang(0.35);
+    },
+  });
+  ctx.register({
+    id: "wheel",
+    object: hatchView.wheel,
+    enabled: () => hatch.phase === "closed",
+    act: nudge,
+    grip: {
+      motion: { kind: "turn", axis: v(hatchUp), center: hatchView.wheel.getWorldPosition(new THREE.Vector3()), arm: 0.15 },
+      start: () => {
+        wheelKick = 1;
+        sound.creak(hatchAt);
+        dust.emit(addScaled(hatchBase, hatchUp, 0.5), hatchUp, 5, 0.4, 0.3);
+        gripFrom = hatch.wheel;
+        gripAt = time;
       },
-    }),
-    ctx.register({
-      id: "dust",
-      object: view.mound,
-      assist: 0.8,
-      enabled: () => !grabber.held,
-      act: () => {
-        sound.plant();
-        moundVel = reducedMotion ? 0 : -4;
-        pocket.give("moon-dust");
+      move: (angle) => {
+        learned = true;
+        return -spinWheel(-angle);
       },
-    }),
-    ctx.register({
-      id: "mast",
-      object: hatchView.post,
-      enabled: () => !grabber.held && !onMast(),
-      act: () => {
-        if (!flagMark && !rideFlag && mode === "play") {
-          flagMark = { pos: mastFlag, fwd: mastAway };
-          flagDrop = 0;
-          restoreFlag();
-          sound.latch();
-          dirty = true;
-          complete("flag");
-          pocket.unlock(FIND.mast);
-          return;
-        }
-        mastRing = 1;
-        sound.clang(0.35);
+      end: () => {
+        if (Math.abs(hatch.wheel - gripFrom) < 0.05 && time - gripAt < NUDGE.tap) nudge();
       },
-    }),
-    ctx.register({
-      id: "wheel",
-      object: hatchView.wheel,
-      enabled: () => hatch.phase === "closed",
-      act: nudge,
-      grip: {
-        motion: { kind: "turn", axis: v(hatchUp), center: hatchView.wheel.getWorldPosition(new THREE.Vector3()), arm: 0.15 },
-        start: () => {
-          wheelKick = 1;
-          sound.creak(hatchAt);
-          dust.emit(addScaled(hatchBase, hatchUp, 0.5), hatchUp, 5, 0.4, 0.3);
-          gripFrom = hatch.wheel;
-          gripAt = time;
-        },
-        move: (angle) => {
-          learned = true;
-          return -spinWheel(-angle);
-        },
-        end: () => {
-          if (Math.abs(hatch.wheel - gripFrom) < 0.05 && time - gripAt < NUDGE.tap) nudge();
-        },
-      },
-    }),
-  ];
+    },
+  });
 
   const lockEye = new THREE.Vector3();
   const sight = () => camera.getWorldPosition(lockEye);
@@ -660,10 +658,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     sound.whoosh(LINE.time * 0.8);
     line = { down, t: 0, from: { pos: camera.position.clone(), quat: camera.quaternion.clone() }, view: null, settle: null, after: 0 };
   };
-  [
-    ctx.register({ id: "line-top", object: loft.grip, enabled: () => mode === "play" && aloft() && !grabber.held, act: () => ride(true) }),
-    ctx.register({ id: "line-foot", object: view.foot.grip, enabled: () => mode === "play" && !aloft() && !grabber.held, act: () => ride(false) }),
-  ];
+  ctx.register({ id: "line-top", object: loft.grip, enabled: () => mode === "play" && aloft() && !grabber.held, act: () => ride(true) });
+  ctx.register({ id: "line-foot", object: view.foot.grip, enabled: () => mode === "play" && !aloft() && !grabber.held, act: () => ride(false) });
   const finds = createMoonFinds({
     world,
     through: doorArrival,

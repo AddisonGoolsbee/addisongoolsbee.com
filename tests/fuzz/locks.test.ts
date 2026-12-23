@@ -32,7 +32,7 @@ function pass(place: keyof typeof OPEN, keys: boolean, only?: string[]) {
   forget();
   if (keys && place !== "moon") grantAll();
   const p = OPEN[place](keys);
-  (window as unknown as { __station?: { skipIntro(): void } }).__station?.skipIntro();
+  window.__station?.skipIntro();
   const seen = new Set<string>();
   const pick = (t: { id: string }) => (only ? only.includes(t.id) : !/^line-/.test(t.id)) && !seen.has(kind(t.id)) && !!seen.add(kind(t.id));
   const out = pressAll(p, pick, { force: place === "station", drop: place === "vault" ? "KeyE" : "KeyQ", near: place === "vault" ? nearVault(p) : undefined });

@@ -4,7 +4,7 @@ import { color, faceted, hash, paint, rock } from "../../../engine/style";
 import { pocket } from "../../../pocket";
 import { GALAXY_SKY_PLACES, registerSky } from "../../../pocket/sky";
 import { lampMaterial, orient, type LampMaterial } from "../kit/art";
-import { G, RANGE, beside, facing, lift, mix, on, perpendicular, rotateDir, toward } from "../kit/place";
+import { G, RANGE, beside, facing, lift, on, perpendicular, rotateDir, toward } from "../kit/place";
 import type { Builder, Planet, Spot } from "../kit/types";
 import { INKWELL, LODESTONE, WICK } from "../layout";
 
@@ -46,7 +46,7 @@ export const inkwell: Planet = {
   build(b) {
     registerSky(pocket);
     const route = inkRoute();
-    const { c, r, up, home, homeDir, far, gaps } = route;
+    const { c, r, up, home, homeDir, gaps } = route;
     b.zone(zone.sphere(c, r, { g: G, range: RANGE, name: "inkwell" }));
     b.still(sphere(r), c);
     const lamps: LampMaterial[] = [];

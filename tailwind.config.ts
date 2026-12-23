@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import forms from "@tailwindcss/forms";
 import plugin from "tailwindcss/plugin";
 import { cssVars, palette } from "./src/palette";
 
@@ -91,7 +92,7 @@ const config: Config = {
       },
     },
   },
-  plugins: [require("@tailwindcss/forms"), plugin(({ addBase }) => addBase({ ":root": { ...cssVars, "--spring": spring } }))],
+  plugins: [forms, plugin(({ addBase }) => addBase({ ":root": { ...cssVars, "--spring": spring } }))],
 };
 
 export default config;

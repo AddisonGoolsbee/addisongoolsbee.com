@@ -5,7 +5,11 @@ import { dissolve, leave, take } from "../../engine/handoff";
 import { SENDER, UNCLAIMED } from "./tag";
 import { createLost, type Lost, type LostStatus } from "./world";
 
-type Hook = { __lost?: Lost["probe"] };
+declare global {
+  interface Window {
+    __lost?: Lost["probe"];
+  }
+}
 
 const LostWorld = () => {
   let root!: HTMLDivElement;
@@ -33,13 +37,13 @@ const LostWorld = () => {
     });
     root.dataset.ready = "1";
     requestAnimationFrame(() => setFade((f) => ({ ...f, opacity: 0, ms: reduced ? 0 : 900 })));
-    if (import.meta.env.DEV) (window as unknown as Hook).__lost = lost.probe;
+    if (import.meta.env.DEV) window.__lost = lost.probe;
   });
 
   onCleanup(() => {
     lost?.dispose();
     lost = null;
-    if (import.meta.env.DEV) delete (window as unknown as Hook).__lost;
+    if (import.meta.env.DEV) delete window.__lost;
   });
 
   const stop = (e: Event) => e.stopPropagation();

@@ -135,7 +135,7 @@ test.describe("desktop", () => {
     await page.waitForTimeout(1500);
     await expect(bell(page)).toHaveAttribute("data-loose", "");
     expect(Math.abs((await bell(page).boundingBox())!.y - rest)).toBeLessThan(2);
-    expect(await page.evaluate(() => (window as unknown as { __pocket: { found(id: string): boolean } }).__pocket.found("service-bell"))).toBe(false);
+    expect(await page.evaluate(() => window.__pocket!.found("service-bell"))).toBe(false);
 
     await page.reload();
     await expect(page.getByTestId("blurb")).toBeVisible();

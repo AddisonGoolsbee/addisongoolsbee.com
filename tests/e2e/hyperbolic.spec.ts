@@ -64,8 +64,8 @@ async function open(page: Page) {
 
 async function walkIn(page: Page) {
   await page.evaluate((d) => {
-    window.__lost.stand(d.x, d.z - 1.6);
-    window.__lost.facePoint(d.x, 1.4, d.z + 6);
+    window.__lost!.stand(d.x, d.z - 1.6);
+    window.__lost!.facePoint(d.x, 1.4, d.z + 6);
   }, DOOR);
   await expect(lost(page)).toHaveAttribute("data-hyper", "out");
   await page.keyboard.down("KeyW");
@@ -76,11 +76,11 @@ async function walkIn(page: Page) {
 test("a door standing alone at the edge of the lost and found opens onto curved space", { tag: "@draw" }, async ({ page }) => {
   await open(page);
   await page.evaluate((d) => {
-    window.__lost.stand(d.x, d.z - 3);
-    window.__lost.facePoint(d.x, 1.2, d.z + 4);
+    window.__lost!.stand(d.x, d.z - 3);
+    window.__lost!.facePoint(d.x, 1.2, d.z + 4);
   }, DOOR);
   await waitFrames(page, 6);
-  expect(await page.evaluate(() => window.__lost.colors())).toBeGreaterThan(12);
+  expect(await page.evaluate(() => window.__lost!.colors())).toBeGreaterThan(12);
   expect(await page.evaluate(() => window.__hyper.instances)).toBeGreaterThan(100);
   expect(await page.evaluate(() => window.__hyper.intrusions()), "nothing in the lost and found reaches past the door into the rooms behind it").toEqual([]);
   await walkIn(page);
@@ -140,17 +140,17 @@ test("walking back out through the door puts you back on the lost and found floo
   await page.keyboard.down("KeyW");
   await waitFrames(page, 30);
   await page.keyboard.up("KeyW");
-  await page.evaluate(() => window.__lost.look(1428, 0));
+  await page.evaluate(() => window.__lost!.look(1428, 0));
   await page.keyboard.down("KeyW");
   await inFrames(page, 300, "back out", async () => (await lost(page).getAttribute("data-hyper")) === "out");
   await waitFrames(page, 20);
   await page.keyboard.up("KeyW");
-  const feet = await page.evaluate(() => window.__lost.feet());
+  const feet = await page.evaluate(() => window.__lost!.feet());
   expect(feet[2]).toBeLessThan(DOOR.z);
   expect(feet[1]).toBeGreaterThan(-0.2);
 });
 
-const found = (page: Page, id: string) => page.evaluate((x) => window.__pocket.found(x), id);
+const found = (page: Page, id: string) => page.evaluate((x) => window.__pocket!.found(x), id);
 const items = async (page: Page) => ((await page.getByTestId("pocket").getAttribute("data-items")) ?? "").split(" ");
 
 async function aroundFrom(page: Page, first: number, rooms: number) {
@@ -204,8 +204,8 @@ test("the sock on the plinth, the end of the row that drifts away and the top of
     await expect.poll(() => items(page)).toContain(id);
   }
   expect(plan.pickups).toHaveLength(3);
-  await page.evaluate(() => window.__pocket.hold("hyper-parallels"));
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __pocket: { use(): boolean } }).__pocket.use()), { timeout: 10_000 }).toBe(true);
+  await page.evaluate(() => window.__pocket!.hold("hyper-parallels"));
+  await expect.poll(() => page.evaluate(() => window.__pocket!.use()), { timeout: 10_000 }).toBe(true);
   await expect.poll(() => items(page)).toContain("hyper-saddle");
 });
 
@@ -213,26 +213,26 @@ test("a capped jug in the room of five corners can be picked up and carried, and
   await open(page);
   await page.mouse.move(640, 400);
   await page.evaluate((d) => {
-    window.__lost.move("umbrella", d.x, 0.3, d.z - 1.1);
-    window.__lost.stand(d.x, d.z - 2.6);
+    window.__lost!.move("umbrella", d.x, 0.3, d.z - 1.1);
+    window.__lost!.stand(d.x, d.z - 2.6);
   }, DOOR);
   await waitFrames(page, 30);
   await page.mouse.move(641, 400);
   await page.mouse.move(640, 400);
   await inFrames(page, 60, "umbrella in reach", async () => {
-    await page.evaluate(() => window.__lost.face("umbrella"));
+    await page.evaluate(() => window.__lost!.face("umbrella"));
     return (await page.getByTestId("interact").getAttribute("data-hover")) === "umbrella";
   });
   await page.mouse.down();
   await page.mouse.up();
   await expect(lost(page)).toHaveAttribute("data-held", "umbrella");
-  await page.evaluate((d) => window.__lost.facePoint(d.x, 1.4, d.z + 6), DOOR);
+  await page.evaluate((d) => window.__lost!.facePoint(d.x, 1.4, d.z + 6), DOOR);
   await page.keyboard.down("KeyW");
   await inFrames(page, 300, "through the door", async () => (await lost(page).getAttribute("data-hyper")) === "in");
   await page.keyboard.up("KeyW");
   await page.evaluate(() => window.__hyper.travel(2.6, 0));
   await waitFrames(page, 20);
-  const carried = await page.evaluate(() => ({ u: window.__lost.position("umbrella")!, f: window.__lost.feet() }));
+  const carried = await page.evaluate(() => ({ u: window.__lost!.position("umbrella")!, f: window.__lost!.feet() }));
   expect(Math.hypot(carried.u[0] - carried.f[0], carried.u[2] - carried.f[2])).toBeLessThan(2.5);
   await expect(lost(page)).toHaveAttribute("data-held", "umbrella");
 
@@ -248,7 +248,7 @@ test("a capped jug in the room of five corners can be picked up and carried, and
   await inFrames(page, 60, "jug in reach", async () => {
     await page.evaluate(() => {
       const p = window.__hyper.jug().position;
-      window.__lost.facePoint(p[0], p[1], p[2]);
+      window.__lost!.facePoint(p[0], p[1], p[2]);
     });
     return (await page.getByTestId("interact").getAttribute("data-hover")) === "hyper-jug";
   });
@@ -257,7 +257,7 @@ test("a capped jug in the room of five corners can be picked up and carried, and
   await expect.poll(async () => (await page.evaluate(() => window.__hyper.jug())).held).toBe(true);
   await page.evaluate(() => window.__hyper.travel(0.5, 0.2));
   await waitFrames(page, 30);
-  const held = await page.evaluate(() => ({ j: window.__hyper.jug(), f: window.__lost.feet() }));
+  const held = await page.evaluate(() => ({ j: window.__hyper.jug(), f: window.__lost!.feet() }));
   expect(Math.hypot(held.j.position[0] - held.f[0], held.j.position[2] - held.f[2])).toBeLessThan(2.5);
   await page.keyboard.press("KeyE");
   await inFrames(page, 120, "the jug lands", async () => {

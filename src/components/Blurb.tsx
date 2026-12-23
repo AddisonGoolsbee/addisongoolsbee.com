@@ -71,9 +71,6 @@ const Blurb: Component<Props> = (props) => {
   const [partyUnlocked, setPartyUnlocked] = createSignal(false);
   const [rainbowOffset, setRainbowOffset] = createSignal(0);
   const [popped, setPopped] = createSignal(false);
-  const [showSecretHint, setShowSecretHint] = createSignal(false);
-  let secretTimer: number | undefined;
-  onCleanup(() => secretTimer && clearTimeout(secretTimer));
 
   const isMobile = () => windowWidth() < 640;
   let scrollableContainerRef: HTMLDivElement;
@@ -198,7 +195,7 @@ const Blurb: Component<Props> = (props) => {
       <div class="px-5p pb-5p pt-[3.5%]" classList={{ "flex flex-col": clapUp() }}>
         <p class="font-display text-[1.7rem] sm:text-[2.2rem] font-medium leading-tight text-center sm:text-left">
           My name is
-          {isMobile() ? <br /> : <span style={{ display: "inline-block", width: "0.3em" }}></span>}
+          {isMobile() ? <br /> : <span style={{ display: "inline-block", width: "0.3em" }} />}
           {isRainbowName() ? (
             <RainbowText
               text={myName()}
@@ -221,7 +218,7 @@ const Blurb: Component<Props> = (props) => {
           )}
         </p>
         <NameIs />
-        <div class="h-[2px] rounded-full bg-ink/10 w-full mt-3 mb-4 sm:mt-4 sm:mb-5"></div>
+        <div class="h-[2px] rounded-full bg-ink/10 w-full mt-3 mb-4 sm:mt-4 sm:mb-5" />
         <Show
           when={look().persona.id === SPEED_CLAPPER}
           fallback={
@@ -304,7 +301,7 @@ const Blurb: Component<Props> = (props) => {
           <span class={`text-turquoise inline-block font-semibold`}>Secrets</span>
         )}
       </p>
-      <div class="h-[2px] rounded-full bg-ink/10 w-full mt-3 mb-4 sm:mt-4 sm:mb-5"></div>
+      <div class="h-[2px] rounded-full bg-ink/10 w-full mt-3 mb-4 sm:mt-4 sm:mb-5" />
       <p class="mb-4">
         Nice job finding this! I've filled my website with a <em>lot</em> of secrets. Can you uncover them all?
       </p>

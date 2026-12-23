@@ -8,7 +8,6 @@ export default async function play(page, { until, log }) {
     const r = el.getBoundingClientRect();
     return { ...el.dataset, left: r.left, top: r.top };
   });
-  const attr = async (k) => (await read())[k];
   const stats = { boards: 0, wins: 0, losses: 0, hearts: 0, actions: 0, times: [] };
   let d = null;
   const point = (i, w) => {

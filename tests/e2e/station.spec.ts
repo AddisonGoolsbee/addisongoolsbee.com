@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { LONG, RIDE_FRAMES, STREAM_FRAMES, realm, until, within } from "../support/realm";
+import { LONG, RIDE_FRAMES, STREAM_FRAMES, until, within } from "../support/realm";
 import { linePeak, watchLine } from "../support/lines";
 
 const station = (page: Page) => page.getByTestId("station");
@@ -35,7 +35,7 @@ async function open(page: Page, seed: { progress?: object; pocket?: object } = {
   await expect(station(page)).toHaveAttribute("data-mode", "play");
 }
 
-const call = <T>(page: Page, fn: string, ...args: unknown[]) => page.evaluate(([f, a]) => (window.__station as unknown as Record<string, (...x: unknown[]) => T>)[f as string](...(a as unknown[])), [fn, args] as const);
+const call = <T>(page: Page, fn: string, ...args: unknown[]) => page.evaluate(([f, a]) => (window.__station! as unknown as Record<string, (...x: unknown[]) => T>)[f as string](...(a as unknown[])), [fn, args] as const);
 
 async function frames(page: Page, n: number) {
   const start = Number(await station(page).getAttribute("data-frame"));
@@ -54,7 +54,7 @@ async function aim(page: Page, pos: number[], id: string, at: string | number[] 
 const pressureIn = (page: Page, lo: number, hi: number, timeout = 120_000) =>
   page.waitForFunction(
     ([lo, hi]) => {
-      const { pressure: p, venting } = (window.__station as unknown as { state(): { pressure: number; venting: boolean } }).state();
+      const { pressure: p, venting } = (window.__station! as unknown as { state(): { pressure: number; venting: boolean } }).state();
       return p > lo && p < hi && !venting;
     },
     [lo, hi] as const,
@@ -144,7 +144,7 @@ async function watchDial(page: Page) {
 
 const dialLog = (page: Page) => page.evaluate(() => (window as unknown as { __dial: DialLog }).__dial);
 
-const dialLit = (page: Page) => page.waitForFunction(() => (window as unknown as { __station: { state(): { dial: { flash: number } } } }).__station.state().dial.flash > 0.5, null, { polling: "raf", timeout: 60_000 });
+const dialLit = (page: Page) => page.waitForFunction(() => window.__station!.state().dial.flash > 0.5, null, { polling: "raf", timeout: 60_000 });
 
 async function dialShows(page: Page, shot: string) {
   await within(page, "the lever dial flashes for 30 frames after the refusal", async () => (await dialLog(page)).frames >= 30, RIDE_FRAMES);
@@ -242,7 +242,7 @@ test.describe("station", () => {
   test("picks up a box and throws it", async ({ page }) => {
     await open(page, { progress: { airlock: true, pried: false, bay: false, on: ["lights"] } });
     const id = await page.evaluate(() => {
-      const list = (window.__station as unknown as { ids(): string[] }).ids();
+      const list = (window.__station! as unknown as { ids(): string[] }).ids();
       return list.find((x) => x.startsWith("prop-"))!;
     });
     await aim(page, [0.8, 0, 4.6], id);
@@ -331,7 +331,7 @@ test.describe("station", () => {
     const held = () =>
       page.evaluate(() => {
         const s = window.__realm!.stats();
-        return { frame: s.frame, ready: s.ready.includes("galaxy"), current: s.current, z: s.current === "station" ? (window.__station as unknown as { feet(): number[] }).feet()[2] : null };
+        return { frame: s.frame, ready: s.ready.includes("galaxy"), current: s.current, z: s.current === "station" ? (window.__station! as unknown as { feet(): number[] }).feet()[2] : null };
       });
     const first = (await held()).frame;
     for (let s = await held(); !s.ready; s = await held()) {
@@ -492,7 +492,7 @@ test.describe("station on a phone", () => {
 
   test("taps a box to pick it up", async ({ page }) => {
     await open(page, { progress: { airlock: true, pried: false, bay: false, on: ["lights"] } });
-    const id = await page.evaluate(() => (window.__station as unknown as { ids(): string[] }).ids().find((x) => x.startsWith("prop-"))!);
+    const id = await page.evaluate(() => (window.__station! as unknown as { ids(): string[] }).ids().find((x) => x.startsWith("prop-"))!);
     await call(page, "place", [0.8, 0, 4.6], 0, 0);
     await call(page, "face", id);
     await frames(page, 2);
@@ -574,7 +574,7 @@ test.describe("station airlock refusals", () => {
     expect(await lit()).toMatchObject({ over: false, open: true });
     await shoot("open");
 
-    const popping = () => (window.__station as unknown as { state(): { venting: boolean } }).state().venting;
+    const popping = () => (window.__station! as unknown as { state(): { venting: boolean } }).state().venting;
     for (let i = 0; i < 6 && (await count()).over === 0; i++) {
       await atLever();
       await click(page, popping, () => call(page, "airlock", 1.135, valve));
@@ -600,7 +600,7 @@ test.describe("station airlock refusals", () => {
     await page.mouse.down();
     const vented = await page.evaluate(() => {
       for (let i = 1; i <= 3; i++) dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, pointerType: "mouse", isPrimary: true, clientX: innerWidth / 2, clientY: innerHeight / 2 - i * 40, movementX: 0, movementY: -40 }));
-      return (window.__station as unknown as { state(): { venting: boolean } }).state().venting;
+      return (window.__station! as unknown as { state(): { venting: boolean } }).state().venting;
     });
     await page.mouse.up();
     expect(vented).toBe(true);

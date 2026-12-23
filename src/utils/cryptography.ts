@@ -14,7 +14,7 @@ const KEY_LENGTH = 256; // bits
 const SALT_LEN = 16;
 const IV_LEN = 12;
 
-function hexToBytes(hex: string): Uint8Array {
+function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
   if (hex.length % 2) throw new Error("Invalid hex");
   const bytes = new Uint8Array(hex.length / 2);
   for (let i = 0; i < bytes.length; i++) {
@@ -25,7 +25,7 @@ function hexToBytes(hex: string): Uint8Array {
 
 async function deriveKey(
   password: string,
-  salt: Uint8Array
+  salt: Uint8Array<ArrayBuffer>
 ): Promise<CryptoKey> {
   const pwKey = await crypto.subtle.importKey(
     "raw",

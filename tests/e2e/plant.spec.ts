@@ -3,6 +3,14 @@ import { openHome, secretMessage } from "../support/site";
 import type { Page } from "@playwright/test";
 import { SEEDS } from "../../src/features/plant/mesh";
 
+declare global {
+  interface Window {
+    __toastAtInvite?: string | null;
+    __wave: { cleared: number; invited: number; toastUp: boolean; toasts: string[] };
+    __clicked?: string | null;
+  }
+}
+
 const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
 const plant = (page: Page) => page.getByTestId("plant");
 const from = (page: Page, n: number) =>
@@ -11,9 +19,9 @@ const from = (page: Page, n: number) =>
     localStorage.setItem("high-fives", String(n));
     localStorage.setItem("high-fives-seal", ((n + 1) * 7919).toString(36));
   }, n);
-const point = (page: Page, part: string, k?: number) =>
-  page.waitForFunction(([part, k]) => (window as any).__plant?.point(part, k ?? undefined), [part, k ?? null] as const).then((h) => h.jsonValue() as Promise<[number, number]>);
-const fired = (page: Page) => page.evaluate(() => (window as any).__sfx.fired as string[]);
+const point = (page: Page, part: "pot" | "leaf" | "stem" | "flower", k?: number) =>
+  page.waitForFunction(([part, k]) => window.__plant?.point(part, k ?? undefined), [part, k ?? null] as const).then((h) => h.jsonValue() as Promise<[number, number]>);
+const fired = (page: Page) => page.evaluate(() => window.__sfx!.fired as string[]);
 const claps = (page: Page) => page.evaluate(() => localStorage.getItem("high-fives"));
 
 test("the Clappy Plant shows up at 25 high fives", async ({ page }) => {
@@ -34,7 +42,7 @@ test("the sprout waves its seed leaves once the toast is off it, and a seed leaf
       const canvas = document.querySelector("[data-testid=plant]");
       if (!canvas?.hasAttribute("data-invited") || "__toastAtInvite" in window) return;
       const toast = document.querySelector<HTMLElement>("[data-testid=message]");
-      (window as any).__toastAtInvite = toast?.style.opacity === "1" ? toast.textContent : "";
+      window.__toastAtInvite = toast?.style.opacity === "1" ? toast.textContent : "";
     }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-invited"] });
   });
   await openHome(page);
@@ -42,7 +50,7 @@ test("the sprout waves its seed leaves once the toast is off it, and a seed leaf
   await expect(secretMessage(page).filter({ hasText: "Clappy" })).toHaveText("You got the Clappy Plant");
   await expect(plant(page)).toHaveAttribute("data-leaves", "0");
   await expect(plant(page)).toHaveAttribute("data-invited", "2", { timeout: 12_000 });
-  expect(await page.evaluate(() => (window as any).__toastAtInvite)).not.toBe("You got the Clappy Plant");
+  expect(await page.evaluate(() => window.__toastAtInvite)).not.toBe("You got the Clappy Plant");
   await expect(page.getByTestId("plant-note").first()).toBeAttached();
   expect(await fired(page)).not.toContain("plant.leaf");
   await expect(plant(page)).toHaveAttribute("data-acting", "0", { timeout: 8000 });
@@ -51,7 +59,7 @@ test("the sprout waves its seed leaves once the toast is off it, and a seed leaf
   await expect.poll(() => fired(page)).toContain("plant.leaf");
   await expect(page.getByTestId("plant-note")).toHaveCount(1);
   await expect(plant(page)).not.toHaveAttribute("data-acting", "0");
-  expect(await page.evaluate(() => (window as any).__jukebox.fresh())).toEqual([]);
+  expect(await page.evaluate(() => window.__jukebox!.fresh())).toEqual([]);
   expect(await claps(page)).toBe("25");
 });
 
@@ -64,7 +72,7 @@ for (const [name, viewport] of [
     await page.setViewportSize(viewport);
     await from(page, 24);
     await page.addInitScript(() => {
-      const seen = ((window as any).__wave = { cleared: 0, invited: 0, toastUp: false, toasts: [] as string[] });
+      const seen: Window["__wave"] = (window.__wave = { cleared: 0, invited: 0, toastUp: false, toasts: [] });
       let up = false;
       new MutationObserver(() => {
         const dock = document.querySelector<HTMLElement>("[data-testid=message]");
@@ -82,7 +90,7 @@ for (const [name, viewport] of [
     await highFive(page).click();
     await expect(secretMessage(page).filter({ hasText: "Clappy" })).toHaveText("You got the Clappy Plant");
     await expect(plant(page)).toHaveAttribute("data-invited", "2", { timeout: 15_000 });
-    const wave = await page.evaluate(() => (window as any).__wave);
+    const wave = await page.evaluate(() => window.__wave);
     expect(wave.toastUp).toBe(false);
     expect(wave.cleared).toBeGreaterThan(0);
     expect(wave.toasts).toEqual(["You got the Clappy Plant"]);
@@ -97,7 +105,7 @@ test("a leaf unfurls at its count and is still there after a reload", async ({ p
   await highFive(page).click();
   await expect(plant(page)).toHaveAttribute("data-leaves", "2");
   await expect(plant(page)).toHaveAttribute("data-unfurling", "0");
-  expect(await page.evaluate(() => (window as any).__sfx.fired)).toContain("plant.bloop");
+  expect(await page.evaluate(() => window.__sfx!.fired)).toContain("plant.bloop");
   await page.reload();
   await expect(plant(page)).toHaveAttribute("data-leaves", "2");
   await expect(plant(page)).toHaveAttribute("data-unfurling", "0");
@@ -179,7 +187,7 @@ test("a clap in worn mittens bounces the plant and counts ten like any clap, and
   });
   await openHome(page);
   await point(page, "pot");
-  const bounces = () => page.evaluate(() => (window as any).__plant.bounces() as number);
+  const bounces = () => page.evaluate(() => window.__plant!.bounces() as number);
   const before = await bounces();
   await highFive(page).click();
   await expect.poll(bounces).toBe(before + 1);
@@ -210,9 +218,9 @@ test("the plant never takes a click meant for the card in front of it, and its w
   await expect(plant(page)).toHaveAttribute("data-invited", /^[1-9]/);
   await expect(page.getByTestId("plant-note").first()).toBeAttached();
   // This click unlocks the Auto Clapper, which then claps on its own, so read the count the click itself left.
-  await page.evaluate(() => window.addEventListener("pointerdown", () => ((window as any).__clicked = localStorage.getItem("high-fives")), { once: true }));
+  await page.evaluate(() => window.addEventListener("pointerdown", () => (window.__clicked = localStorage.getItem("high-fives")), { once: true }));
   await highFive(page).click();
-  await expect.poll(() => page.evaluate(() => (window as any).__clicked)).toBe("100001");
+  await expect.poll(() => page.evaluate(() => window.__clicked)).toBe("100001");
   await expect(page.getByTestId("plant-note")).toHaveCount(0);
   expect(await fired(page)).not.toContain("plant.leaf");
 });

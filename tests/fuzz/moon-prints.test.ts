@@ -40,7 +40,10 @@ describe("moon footprints", () => {
         const hit = ground.raycast(v.clone().addScaledVector(out, 0.5), out.clone().negate(), 1);
         const off = hit ? Math.abs(hit.distance - 0.5) : Infinity;
         checked++;
-        if (off > worst.off) worst.off = off, worst.at = v.toArray().map((n) => n.toFixed(2)).join(" ");
+        if (off > worst.off) {
+          worst.off = off;
+          worst.at = v.toArray().map((n) => n.toFixed(2)).join(" ");
+        }
       }
     }
     console.log("PRINTS", { walked: p.status!().walked, prints: p.status!().prints, checked, worst });

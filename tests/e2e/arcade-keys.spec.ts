@@ -18,20 +18,13 @@ const ROTUNDA = ["forage", "jugs"];
 const open = games.filter((g) => OPEN.includes(g.id));
 const hidden = games.filter((g) => g.id in REWARDS || g.keyed || ROTUNDA.includes(g.id));
 
-type Probe = {
-  stand(key: string, distance: number, side?: number): void;
-  veils(): string[];
-  standDock(distance: number): void;
-  press(code: string, down: boolean): void;
-  dock(): { ride: string; swing: number; locked: boolean };
-};
 const arcade = (page: Page) => page.getByTestId("arcade");
 const room = (page: Page) => page.getByTestId("arcade-room");
-const veils = (page: Page) => page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.veils());
+const veils = (page: Page) => page.evaluate(() => window.__arcade!.veils());
 const reachable = (page: Page) => page.getByRole("group", { name: "Things you can reach" }).getByRole("button");
 
 async function standAt(page: Page, key: string, distance: number) {
-  await page.evaluate(([k, d]) => (window as unknown as { __arcade: Probe }).__arcade.stand(k as string, d as number), [key, distance] as const);
+  await page.evaluate(([k, d]) => window.__arcade!.stand(k as string, d as number), [key, distance] as const);
   const box = (await room(page).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -119,7 +112,7 @@ test.describe("a visitor with no finds", () => {
     await expect(reachable(page)).toHaveText(["Launch"]);
     await reachable(page).press("Enter");
     await reachable(page).press("Enter");
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("locked.clunk");
+    await expect.poll(() => page.evaluate(() => window.__sfx!.fired)).toContain("locked.clunk");
     await page.waitForTimeout(600);
     await expect(page).toHaveURL(/\/arcade$/);
   });
@@ -127,9 +120,9 @@ test.describe("a visitor with no finds", () => {
   test("the FREIGHT dock wears a padlock, rattles and stays shut until the vault is open", async ({ page }) => {
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
-    const dock = () => page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.dock());
+    const dock = () => page.evaluate(() => window.__arcade!.dock());
     expect((await dock()).locked).toBe(true);
-    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.standDock(3.4));
+    await page.evaluate(() => window.__arcade!.standDock(3.4));
     await page.keyboard.down("KeyW");
     await page.waitForTimeout(2500);
     await page.keyboard.up("KeyW");

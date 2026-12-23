@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
 import { buildGalaxy } from "../../src/worlds/galaxy/game";
 import { buildMoon } from "../../src/worlds/moon/engine";
-import { buildStation } from "../../src/worlds/station/world";
 import { buildVault } from "../../src/worlds/vault/engine";
 import { HATCH, PAD, RADIUS, surfaceRadius } from "../../src/worlds/moon/terrain";
 import { SHAFT } from "../../src/worlds/vault/layout";

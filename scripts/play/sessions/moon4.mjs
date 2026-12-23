@@ -1,5 +1,5 @@
 import { toMoon, lock, turn, pitch, pano, where } from "./common.mjs";
-import { aim, approach, blob, COLOURS } from "./aim.mjs";
+import { aim, approach, COLOURS } from "./aim.mjs";
 import { labels, click, grabTurn } from "./moon3.mjs";
 
 export async function reachHatch(h) {
@@ -81,7 +81,7 @@ async function rock(h) {
   await lock(h);
   await pitch(h, -35);
   const region = { top: Math.round(h.H * 0.5) };
-  const b = await approach(h, COLOURS.ink, { maxMs: 20000, until: (b) => b.y > h.H * 0.72, label: "to rock", region, stride: 600 });
+  await approach(h, COLOURS.ink, { maxMs: 20000, until: (b) => b.y > h.H * 0.72, label: "to rock", region, stride: 600 });
   await aim(h, COLOURS.ink, { tries: 3, region });
   await h.sleep(400);
   await h.shot("rock-aimed");

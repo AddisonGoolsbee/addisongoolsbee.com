@@ -47,7 +47,7 @@ const attr = (page: Page, name: string) => root(page).getAttribute(`data-${name}
 const num = async (page: Page, name: string) => Number(await attr(page, name));
 
 const run = <T>(page: Page, fn: (p: Rig, il: Il, arg: unknown) => T, arg?: unknown) =>
-  page.evaluate(([f, a]) => new Function("p", "il", "a", `return (${f})(p, il, a)`)((window as unknown as { __drivein: Rig }).__drivein, window.__illusions, a) as T, [fn.toString(), arg] as const);
+  page.evaluate(([f, a]) => new Function("p", "il", "a", `return (${f})(p, il, a)`)(window.__drivein!, window.__illusions!, a) as T, [fn.toString(), arg] as const);
 
 async function inFrames(page: Page, n: number, what: string, done: () => Promise<boolean>) {
   const start = await num(page, "frame");
@@ -421,5 +421,5 @@ test("leaving the drive-in for home takes the backlot down with it", async ({ pa
   await page.getByTestId("drive-in-home").click();
   await expect(page).toHaveURL(/\/$/, { timeout: 8_000 });
   await expect(root(page)).toHaveCount(0);
-  expect(await page.evaluate(() => window.__illusions)).toBeUndefined();
+  expect(await page.evaluate(() => window.__illusions!)).toBeUndefined();
 });

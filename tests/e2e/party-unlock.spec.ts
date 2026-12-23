@@ -7,7 +7,7 @@ test.use({ access: "none" });
 const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
 const tabs = (page: Page) => page.locator("button.navbarButton");
 const bottomMessage = (page: Page) => page.locator('div[role="status"]');
-const fired = (page: Page) => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired);
+const fired = (page: Page) => page.evaluate(() => window.__sfx!.fired);
 const from = (page: Page, n: number) =>
   page.addInitScript((n) => {
     if (localStorage.getItem("high-fives") !== null) return;

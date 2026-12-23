@@ -25,8 +25,14 @@ export function awardTrophy(id: TrophyId) {
   return true;
 }
 
+declare global {
+  interface Window {
+    __trophies?: { award(id: TrophyId): boolean; won(): string[]; reset(): void };
+  }
+}
+
 if (import.meta.env.DEV)
-  (window as unknown as { __trophies: object }).__trophies = {
+  window.__trophies = {
     award: awardTrophy,
     won: () => trophies.won().map((w) => w.id),
     reset: () => trophies.reset(),

@@ -59,5 +59,11 @@ export function bindLayer(l: Layer) {
   for (const fn of early.splice(0)) fn(l);
 }
 
+declare global {
+  interface Window {
+    __sfx?: { fired: string[]; state(): AudioContextState | null };
+  }
+}
+
 export const probe = import.meta.env.DEV ? { fired: [] as string[], state: () => siteAudio()?.state ?? null } : null;
-if (probe) (window as unknown as { __sfx: typeof probe }).__sfx = probe;
+if (probe) window.__sfx = probe;

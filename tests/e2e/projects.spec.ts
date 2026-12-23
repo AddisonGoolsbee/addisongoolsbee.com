@@ -8,15 +8,6 @@ type Tile = { x: number; y: number; size: number; front: boolean };
 declare global {
   interface Window {
     __draws: Map<HTMLCanvasElement, number>;
-    __projects?: {
-      flyTo(yaw: number, pitch: number): void;
-      tile(repo: number): Tile;
-      port(): { x: number; y: number; front: boolean };
-      gap(): { lon: number; lat: number };
-      ball(): { x: number; y: number; r: number; front: boolean };
-      draw(): void;
-    };
-    __pocket: { found(id: string): boolean };
   }
 }
 

@@ -61,7 +61,6 @@ const Galaxy: Component = () => {
   });
 
   const stop = (e: Event) => e.stopPropagation();
-  const pill = "press pointer-events-auto rounded-full font-semibold shadow-[0_2px_0_rgba(5,7,15,0.35),0_0_0_2px_rgba(5,7,15,0.35)]";
 
   return (
     <div ref={root} data-testid="galaxy-world" class="fixed inset-0 overflow-hidden pointer-events-none select-none font-display text-starlight" style={{ "-webkit-user-select": "none" }}>

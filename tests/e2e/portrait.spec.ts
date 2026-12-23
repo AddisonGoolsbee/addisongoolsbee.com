@@ -2,6 +2,13 @@ import { test, expect } from "../support/fixtures";
 import { changelog, expectPortrait, SANDWICH_PORTRAIT, nameEl, navButton, openHome, portraits, waitForEntrance } from "../support/site";
 import type { Page } from "@playwright/test";
 
+declare global {
+  interface Window {
+    __portraitContexts: number;
+    __moved?: boolean;
+  }
+}
+
 const canvas = (page: Page) => page.getByTestId("particle-portrait");
 const frontOpacity = (page: Page) => portraits(page).first().evaluate((img) => getComputedStyle(img).opacity);
 const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
@@ -32,10 +39,10 @@ async function unlockParticles(page: Page) {
 function countPortraitContexts(page: Page) {
   return page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
-    (window as any).__portraitContexts = 0;
+    window.__portraitContexts = 0;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
-      if (this.dataset.testid === "particle-portrait") (window as any).__portraitContexts++;
-      return (getContext as any).call(this, type, ...rest);
+      if (this.dataset.testid === "particle-portrait") window.__portraitContexts++;
+      return (getContext as (...a: unknown[]) => unknown).call(this, type, ...rest);
     } as typeof getContext;
   });
 }
@@ -46,7 +53,7 @@ async function pullCord(page: Page, state: "down" | "idle") {
   await expect(page.locator('[data-collapse="cord"]')).toHaveAttribute("data-state", state, { timeout: 20_000 });
 }
 
-const portraitContexts = (page: Page) => page.evaluate(() => (window as any).__portraitContexts as number);
+const portraitContexts = (page: Page) => page.evaluate(() => window.__portraitContexts);
 
 test.describe("particle portrait", () => {
   test.slow();
@@ -100,12 +107,12 @@ test.describe("particle portrait", () => {
     await unlockParticles(page);
     await canvas(page).evaluate((c) => {
       new MutationObserver(() => {
-        if (c.dataset.motion === "moving") (window as any).__moved = true;
+        if (c.dataset.motion === "moving") window.__moved = true;
       }).observe(c, { attributes: true, attributeFilter: ["data-motion"] });
     });
     await highFives(page, 15);
     await page.waitForTimeout(500);
-    expect(await page.evaluate(() => (window as any).__moved ?? false)).toBe(false);
+    expect(await page.evaluate(() => window.__moved ?? false)).toBe(false);
     await expectAssembled(page);
     expect(Number(await page.getByTestId("high-five-confetti").getAttribute("data-pieces"))).toBeGreaterThan(0);
   });
@@ -236,7 +243,7 @@ test.describe("particle portrait without WebGL", () => {
       const getContext = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
         if (this.dataset.testid === "particle-portrait") return null;
-        return (getContext as any).apply(this, args);
+        return (getContext as (...a: unknown[]) => unknown).apply(this, args);
       } as typeof getContext;
     });
     await openHome(page);

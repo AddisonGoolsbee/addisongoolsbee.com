@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { createRig, REACH } from "../../../src/worlds/arcade/games/hopspire/rig";
-import { jump, search, settle, type Jump } from "./search";
+import { search, settle, type Jump } from "./search";
 
 type Plan = { jumps: Jump[]; lands: { x: number; y: number }[] };
 type Ctx = { deadline: number; note(s: string): void; shot(name: string): Promise<void>; game: ReturnType<Page["getByTestId"]> };

@@ -52,7 +52,10 @@ describe("buildFacets", () => {
     const f = buildFacets(busy, { target: 300 });
     let left = 0;
     let right = 0;
-    for (let i = 0; i < f.count; i++) (f.home[2 * i] < 0.5 ? left++ : right++);
+    for (let i = 0; i < f.count; i++) {
+      if (f.home[2 * i] < 0.5) left++;
+      else right++;
+    }
     expect(right).toBeGreaterThan(left * 3);
   });
 

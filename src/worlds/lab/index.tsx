@@ -5,6 +5,12 @@ import { dissolve, leave, take } from "../../engine/handoff";
 import { createLab, type Lab as LabScene, type LabStatus } from "./scene";
 import { PLACE } from "../impossible/place";
 
+declare global {
+  interface Window {
+    __lab?: LabScene["probe"];
+  }
+}
+
 const PLACES: Record<string, string> = { room: "Physics lab", pebble: "Pebble", kumquat: "Kumquat", space: "Open space", fold: PLACE };
 
 const Lab = () => {
@@ -32,19 +38,18 @@ const Lab = () => {
       shown: dissolve,
     });
     root.dataset.ready = "1";
-    if (import.meta.env.DEV) (window as unknown as { __lab: LabScene["probe"] }).__lab = lab.probe;
+    if (import.meta.env.DEV) window.__lab = lab.probe;
   });
 
   onCleanup(() => {
     lab?.dispose();
     lab = null;
-    if (import.meta.env.DEV) delete (window as unknown as { __lab?: unknown }).__lab;
+    if (import.meta.env.DEV) delete window.__lab;
   });
 
   const onPointerDown = (e: PointerEvent) => {
     if (e.pointerType === "touch") setTouch(true);
   };
-  const stop = (e: Event) => e.stopPropagation();
 
   return (
     <div

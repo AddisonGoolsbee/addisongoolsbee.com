@@ -63,6 +63,12 @@ window.addEventListener(RESET_EVENT, () => speedClapperUnlocked() && localStorag
 window.addEventListener("storage", (e) => e.key === OFF_STORE && e.newValue !== null && wearing() && hideMoves(PERSONA));
 onClap(clap);
 
+declare global {
+  interface Window {
+    __speedClap?: { records: number; fake(rate: number): void };
+  }
+}
+
 if (import.meta.env.DEV) {
   let faking = 0;
   const hook = {
@@ -73,5 +79,5 @@ if (import.meta.env.DEV) {
     },
   };
   window.addEventListener(BEAT_THE_RECORD, () => hook.records++);
-  (window as unknown as { __speedClap: typeof hook }).__speedClap = hook;
+  window.__speedClap = hook;
 }

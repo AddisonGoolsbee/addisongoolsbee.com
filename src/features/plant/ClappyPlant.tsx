@@ -36,6 +36,12 @@ const TAPPED = "plant-tapped";
 const GLIDE = 16;
 const COVER = "button,a,input,textarea,select,label,summary,[role=button],[contenteditable],[data-testid=blurb],[data-hat-plane] *,nav";
 
+declare global {
+  interface Window {
+    __plant?: { point(part: Hit["part"] | "pot", k?: number): number[] | null; bounces(): number; stem(): number[][] };
+  }
+}
+
 interface Act {
   swing?: { t: number; amp: number };
   hop?: number;
@@ -637,25 +643,23 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     };
 
     if (import.meta.env.DEV)
-      Object.assign(window, {
-        __plant: {
-          point: (part: Hit["part"] | "pot", k?: number) => {
-            if (entry) return null;
-            if (part === "pot") return [view.x, view.y + (POT.depth * fit) / 2];
-            for (const h of hits()) {
-              if (h.part !== part || (k !== undefined && h.k !== k)) continue;
-              for (const p of h.pts) {
-                const [x, y] = toScreen(view, p);
-                const at = aim(x, y);
-                if (at !== "pot" && at?.part === part && at.k === h.k) return [x, y];
-              }
+      window.__plant = {
+        point: (part: Hit["part"] | "pot", k?: number) => {
+          if (entry) return null;
+          if (part === "pot") return [view.x, view.y + (POT.depth * fit) / 2];
+          for (const h of hits()) {
+            if (h.part !== part || (k !== undefined && h.k !== k)) continue;
+            for (const p of h.pts) {
+              const [x, y] = toScreen(view, p);
+              const at = aim(x, y);
+              if (at !== "pot" && at?.part === part && at.k === h.k) return [x, y];
             }
-            return null;
-          },
-          bounces: () => bounces,
-          stem: () => hits().filter((h) => h.part === "stem").flatMap((h) => h.pts.map((p) => toScreen(view, p))),
+          }
+          return null;
         },
-      });
+        bounces: () => bounces,
+        stem: () => hits().filter((h) => h.part === "stem").flatMap((h) => h.pts.map((p) => toScreen(view, p))),
+      };
 
     let down: { id: number; x: number; y: number; hit: Target } | null = null;
     let eating = false;

@@ -24,13 +24,6 @@ type Probe = {
   jug(name: string): { at: V; fill: number } | null;
 };
 
-type PocketHook = { found(id: string): boolean; hold(id: string | null): void };
-
-declare global {
-  interface Window {
-    __pocket: PocketHook;
-  }
-}
 
 const root = (page: Page) => page.getByTestId("drive-in");
 const hover = (page: Page) => page.getByTestId("interact");
@@ -53,7 +46,7 @@ async function open(page: Page, pocket?: { items: string[]; found: string[]; hel
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>("[data-testid=drive-in]")!.dataset.frame) > 3);
 }
 
-const probe = <T>(page: Page, fn: (p: Probe, arg: unknown) => T, arg?: unknown) => page.evaluate(([f, a]) => new Function("p", "a", `return (${f})(p, a)`)((window as unknown as { __drivein: Probe }).__drivein, a) as T, [fn.toString(), arg] as const);
+const probe = <T>(page: Page, fn: (p: Probe, arg: unknown) => T, arg?: unknown) => page.evaluate(([f, a]) => new Function("p", "a", `return (${f})(p, a)`)(window.__drivein!, a) as T, [fn.toString(), arg] as const);
 
 async function aim(page: Page, stand: V, target: (p: Probe) => V, id: string) {
   await page.mouse.move(640, 400);
@@ -119,7 +112,7 @@ test("winding the projector crank back past your arrival shows who was here befo
   }
   await expect(root(page)).toHaveAttribute("data-film", "before");
   expect(await num(page, "delay")).toBeGreaterThan(10);
-  await expect.poll(() => page.evaluate(() => window.__pocket.found("drivein-before"))).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__pocket!.found("drivein-before"))).toBe(true);
 });
 
 test("the near vent blows an empty jug away, and a full one plugs it", async ({ page }) => {
@@ -172,14 +165,14 @@ test("winding up the gate grille lets you drive out home, and nothing keeps runn
   await probe(page, (p) => p.press("KeyW", true));
   await expect(page).toHaveURL(/\/$/, { timeout: 8_000 });
   await expect(root(page)).toHaveCount(0);
-  expect(await page.evaluate(() => (window as unknown as { __drivein?: unknown }).__drivein)).toBeUndefined();
+  expect(await page.evaluate(() => window.__drivein!)).toBeUndefined();
 });
 
 test("letting the Comet go here sends it home to the big one", async ({ page }) => {
   await open(page, { items: ["comet"], found: ["comet"], held: "comet" });
   await page.mouse.down();
   await page.mouse.up();
-  await expect.poll(() => page.evaluate(() => window.__pocket.found("drivein-homecoming")), { timeout: 6_000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__pocket!.found("drivein-homecoming")), { timeout: 6_000 }).toBe(true);
 });
 
 test("standing in the far lighthouse's beam and pushing up it carries you onto the lamp gallery", async ({ page }) => {
@@ -199,7 +192,7 @@ test("standing in the far lighthouse's beam and pushing up it carries you onto t
   await expect(lamp).toHaveAttribute("data-shutter", "1");
   await expect(lamp).toHaveAttribute("data-riding", "", { timeout: 12_000 });
   await expect(lamp).toHaveAttribute("data-area", "lamp");
-  const feet = await page.evaluate(() => (window as unknown as { __lighthouse: { feet(): V } }).__lighthouse.feet());
+  const feet = await page.evaluate(() => window.__lighthouse!.feet());
   expect(feet[1]).toBeGreaterThan(4.4);
   expect(Math.hypot(feet[0], feet[2])).toBeGreaterThan(2.7);
 });

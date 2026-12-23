@@ -17,7 +17,7 @@ import { BREATH, breath } from "../../src/worlds/galaxy/planets/gust-wind";
 import { ARCS, BEAT, RING, TILES, ringAt, tileFill, tileOn, tileWarn } from "../../src/worlds/galaxy/planets/hoop";
 const MID = (RING.inside + RING.outside) / 2;
 import { toward } from "../../src/worlds/galaxy/kit/place";
-import { CUBE, HOOP, RUSK } from "../../src/worlds/galaxy/layout";
+import { HOOP, RUSK } from "../../src/worlds/galaxy/layout";
 import { INK, MOONLET, inkRoute } from "../../src/worlds/galaxy/planets/inkwell";
 import { ARRIVE, BOTTOM, LANE_CELLS, ONWARD, SAFE_PATH, THORNY, armAt, laneSpot, DIE, PILLAR, PILLAR_AT, SWEEP, SWEEPER, TOP, onCube } from "../../src/worlds/galaxy/planets/cube";
 
@@ -119,8 +119,6 @@ const start = (s: S, planet: string, spot: Spot) => {
   run(s, 0.5);
 };
 
-const crumbsOf = (s: S, name: string) => s.world.bodies.filter((b) => b.name === name);
-const bodyAt = (s: S, name: string, at: Vector3) => s.world.bodies.find((b) => b.name === name && b.position.distanceTo(at) < 0.6);
 
 describe("the reach", () => {
   it("blows outward on Gust only while the planet breathes out, and pushes you when it starts", () => {

@@ -14,6 +14,12 @@ import type { FlatStage } from "../../pages/flatStage";
 import { grab, render } from "./snapshot";
 import { follow, followers, frame, hide, matrix, outside, pin, rooted, settled } from "./zoom";
 
+declare global {
+  interface Window {
+    __projects?: World["test"];
+  }
+}
+
 const projects = decode(raw as RawData);
 const picks = featured(projects.repos, 8, "addisongoolsbee.com");
 const CARD_W = 400;
@@ -325,9 +331,8 @@ const Projects: Component<{ stage: FlatStage }> = (props) => {
 
   onMount(() => {
     if (!import.meta.env.DEV) return;
-    const hooks = window as unknown as { __projects?: World["test"] };
-    hooks.__projects = world!.test;
-    onCleanup(() => delete hooks.__projects);
+    window.__projects = world!.test;
+    onCleanup(() => delete window.__projects);
   });
 
   onCleanup(() => {

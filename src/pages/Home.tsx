@@ -162,7 +162,7 @@ const Home: Component = () => {
       <Planets />
       <Destinations />
 
-      <Navbar handleRecursion={handleRecursion} />
+      <Navbar />
 
       <Show when={isProfileLoaded()}>
         <div ref={(el) => follow.observe(el, { attributes: true, attributeFilter: ["style"] })} data-party-plane class="absolute inset-0 z-[500] overflow-clip pointer-events-none">

@@ -102,9 +102,16 @@ export class Field {
         const j = stack.pop()!;
         size++;
         if (this.count[j]) continue;
-        for (const k of this.neighbours(j)) if (!seen[k] && !this.mine[k]) (seen[k] = 1), stack.push(k);
+        for (const k of this.neighbours(j)) {
+          if (seen[k] || this.mine[k]) continue;
+          seen[k] = 1;
+          stack.push(k);
+        }
       }
-      if (size > bestSize) (bestSize = size), (this.start = i);
+      if (size > bestSize) {
+        bestSize = size;
+        this.start = i;
+      }
     }
   }
 

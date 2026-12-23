@@ -5,8 +5,7 @@ import type { Target } from "../../../src/engine/interact";
 import { pocket } from "../../../src/pocket";
 import type { Thing } from "./things";
 
-type VaultState = { tube: boolean; switches: { v: number }[]; versions: number[]; stone: boolean; capsule: string; held: string };
-const vault = () => (window as unknown as { __vault: { state(): VaultState } }).__vault.state();
+const vault = () => window.__vault!.state();
 
 const drop = (p: Parameters<NonNullable<Thing["then"]>>[0], w: Parameters<NonNullable<Thing["then"]>>[1]) => {
   p.key("KeyE", true);
@@ -66,5 +65,5 @@ export const nearVault = (p: { state(): { feet: Vector3 } | null }) => (t: Targe
   const flat = new Vector3(feet.x - at.x, 0, feet.z - at.z);
   if (flat.length() < 3) return;
   flat.setLength(1.6);
-  (window as unknown as { __vault: { teleport(x: number, z: number, yaw: number): void } }).__vault.teleport(at.x + flat.x, at.z + flat.z, Math.atan2(flat.x, flat.z));
+  window.__vault!.teleport(at.x + flat.x, at.z + flat.z, Math.atan2(flat.x, flat.z));
 };

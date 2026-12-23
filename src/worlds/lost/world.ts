@@ -7,7 +7,7 @@ import { createJug, type Jug } from "../../engine/props/jug";
 import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
 import { PLACES_DELAY, PLACES_ITEM, PLACES_PLACE, PLACES_UNLOCK, registerPlaces } from "../../pocket/places";
-import { CHUTE, COUNTER, CRANK, FALL, HOLD, HOUR, RETURN_AFTER, SCALE, SPAWN, TABLE, VOID, atEdge, balance, jugMass, lostOverboard, pastEnd, tiltFor } from "./layout";
+import { CHUTE, COUNTER, CRANK, FALL, HOLD, HOUR, RETURN_AFTER, SPAWN, TABLE, VOID, atEdge, balance, jugMass, lostOverboard, pastEnd, tiltFor } from "./layout";
 import { carry, createPhysics, driveCase, drivePans, driveTable, panLoad } from "./physics";
 import {
   buildScene,

@@ -1,21 +1,16 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { Vector3, type Object3D } from "three";
+import { Vector3 } from "three";
 import type { Target } from "../../src/engine/interact";
 import { pocket } from "../../src/pocket";
 import { grant, KEYS } from "../../src/secrets/keys";
 import { FIND } from "../../src/worlds/moon/finds/defs";
-import { LEAF, ROOM } from "../../src/worlds/moon/finds/stage";
-import { LOFT } from "../../src/worlds/moon/scene/loft";
 import { DIP, surfaceRadius } from "../../src/worlds/moon/terrain";
 import { forget } from "./kit/capture";
 import { SEEDS } from "./kit/driver";
 import { walker } from "./kit/nav";
 import { awayFromMoonlet, moon, nearMoon, openMoon } from "./places/moon";
 
-type Finds = { open: boolean; rattles: number; leaf: number[]; star: number[]; tag: number[] };
-type Loft = { foot: number[] };
-const hook = () => (window as unknown as { __moon: { finds(): Finds; loft(): Loft; loose(kind: "jug", i: number): number[] | undefined } }).__moon;
 
 const fresh = (keys: "none" | "all-but-backstage") => {
   localStorage.clear();
@@ -32,22 +27,7 @@ const fresh = (keys: "none" | "all-but-backstage") => {
 
 const v = (a: number[]) => new Vector3(a[0], a[1], a[2]);
 
-const toLoft = (s: ReturnType<typeof fresh>) => {
-  const { p, w, target } = s;
-  const foot = target("line-foot");
-  const walked = w.walkTo(w.point(foot), 1.4, 40);
-  const used = w.use(foot);
-  const up = w.wait(20, () => p.status!().place === "loft" && p.status!().mode === "play");
-  return { walked, used, up };
-};
 
-const stageFrame = (s: ReturnType<typeof fresh>) => {
-  const pivot = s.target("stage-door").object.parent as Object3D;
-  const group = pivot.parent as Object3D;
-  group.updateMatrixWorld(true);
-  const edge = pivot.position.y + LEAF.face;
-  return (x: number, sAlong: number, a: number) => new Vector3(x, edge - sAlong, -a).applyMatrix4(group.matrixWorld);
-};
 
 describe("moon moonlet and henge", () => {
   it("standing in the dip and jumping as the moonlet comes over tags it, rides it, and a click plants the flag on it", () => {

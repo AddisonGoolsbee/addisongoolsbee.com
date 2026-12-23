@@ -1,4 +1,4 @@
-import { toMoon, lock, turn, pitch } from "./common.mjs";
+import { toMoon, lock } from "./common.mjs";
 import { navTo, sweep, hud, TARGETS } from "./nav.mjs";
 import { click } from "./moon3.mjs";
 

@@ -315,7 +315,6 @@ export function startParty(o: PartyOptions) {
   let shellAt = 0;
   let juggledAt = 0;
   let shell = true;
-  let flipIndex = -1;
   let timeScale = 1;
   let lastStep = -1;
   let flash = 0;

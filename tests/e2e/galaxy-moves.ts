@@ -9,8 +9,8 @@ export const label = (page: Page) => page.getByTestId("interact-label");
 export const probe = <T,>(page: Page, fn: (g: Probe, arg: P) => T, arg: P = []) =>
   page.evaluate(([f, a]) => new Function("g", "a", `return (${f})(g, a)`)((window as unknown as { __galaxy: Probe }).__galaxy, a), [fn.toString(), arg] as const) as Promise<T>;
 export const where = (page: Page, p: P) => probe(page, (g, a) => g.where(a), p);
-export const turn = (page: Page, dx: number, dy: number) => page.evaluate(([x, y]) => (window as unknown as { __look: LookHook }).__look.move(x, y), [dx, dy]);
-export const pitch = (page: Page) => page.evaluate(() => (window as unknown as { __look: LookHook }).__look.pitch);
+export const turn = (page: Page, dx: number, dy: number) => page.evaluate(([x, y]) => window.__look!.move(x, y), [dx, dy]);
+export const pitch = (page: Page) => page.evaluate(() => window.__look!.pitch);
 
 const until = (page: Page, key: "t" | "frame", by: number) =>
   page.evaluate(
@@ -50,7 +50,10 @@ const walk = (page: Page, p: P, within: number, code: "KeyW" | "KeyS") =>
           }
           const yaw = Math.atan2(at.right, at.ahead);
           if (Math.abs(yaw) >= 0.03) w.__look.move(yaw / 0.0022, 0);
-          if (down !== Math.abs(yaw) < 0.3) press((down = !down) ? "keydown" : "keyup");
+          if (down !== Math.abs(yaw) < 0.3) {
+            down = !down;
+            press(down ? "keydown" : "keyup");
+          }
           requestAnimationFrame(step);
         };
         step();

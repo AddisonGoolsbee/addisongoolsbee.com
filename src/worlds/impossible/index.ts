@@ -42,8 +42,7 @@ export interface ImpossibleHost {
   depart(route: string, handoff: Handoff): void;
 }
 
-const CELLS = ["foyer", "hall", "corridor", "squareA", "squareB", "stairs", "overlook", "watched", "torus", "burrow", "sideways", "mirrorA", "mirrorB"] as const;
-type Cell = (typeof CELLS)[number];
+type Cell = "foyer" | "hall" | "corridor" | "squareA" | "squareB" | "stairs" | "overlook" | "watched" | "torus" | "burrow" | "sideways" | "mirrorA" | "mirrorB";
 
 const DOOR: [number, number] = [DOOR_W, DOOR_H];
 const X = new Vector3(1, 0, 0);

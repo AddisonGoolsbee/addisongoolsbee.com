@@ -29,7 +29,9 @@ function fakeGl() {
   return { gl, made, deleted };
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("moon renderer teardown", () => {
   it("releases every mesh slot the plant filled, even with gaps between them", () => {

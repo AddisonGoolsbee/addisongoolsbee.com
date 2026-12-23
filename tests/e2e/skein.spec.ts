@@ -21,9 +21,9 @@ for (const [width, height] of [
     });
     await openHome(page);
     await page.mouse.click(10, height - 200);
-    await page.waitForFunction(() => (window as unknown as { __sfx: { state: () => string | null } }).__sfx.state() === "running");
+    await page.waitForFunction(() => window.__sfx!.state() === "running");
     const ticks: Tick[] = await page.evaluate(async () => {
-      const fired = (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired;
+      const fired = window.__sfx!.fired;
       const honks = () => fired.filter((id) => id === "/sounds/kumquat.mp3").length;
       const out: Tick[] = [];
       const t0 = performance.now();

@@ -51,7 +51,7 @@ async function landed(page: Page, text: string) {
 }
 
 const pocketDo = (page: Page, fn: string, ...args: unknown[]) =>
-  page.evaluate(([fn, args]) => (window as any).__pocket[fn as string](...(args as unknown[])), [fn, args] as const);
+  page.evaluate(([fn, args]) => window.__pocket![fn as string](...(args as unknown[])), [fn, args] as const);
 
 for (const [label, size] of [
   ["desktop", { width: 1440, height: 900 }],

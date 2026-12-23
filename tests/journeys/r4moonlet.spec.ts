@@ -33,9 +33,15 @@ async function eye(hand: Hand) {
       if (cols[c] > 2) {
         run += gap + 1;
         gap = 0;
-        if (run > best) (best = run), (bestEnd = c);
+        if (run > best) {
+          best = run;
+          bestEnd = c;
+        }
       } else if (run && gap < 2) gap++;
-      else (run = 0), (gap = 0);
+      else {
+        run = 0;
+        gap = 0;
+      }
     }
     const mid = best ? (bestEnd - best / 2) / 320 : 0.5;
     return { share: n / (320 * 140), x: best ? mid : n ? sx / n / 320 : 0.5, y: n ? sy / n / 140 : 0.5, width: best };

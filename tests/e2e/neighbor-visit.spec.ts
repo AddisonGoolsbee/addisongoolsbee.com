@@ -12,11 +12,11 @@ interface Door {
 
 const MITTENS = "quiet-power-mittens";
 const world = (page: Page) => page.getByTestId("moon-world");
-const moon = <T,>(page: Page, fn: string, ...args: unknown[]) => page.evaluate(([fn, args]) => (window as any).__moon[fn as string](...(args as unknown[])), [fn, args] as const) as Promise<T>;
+const moon = <T,>(page: Page, fn: string, ...args: unknown[]) => page.evaluate(([fn, args]) => (window as unknown as { __moon: Record<string, (...a: unknown[]) => unknown> }).__moon[fn as string](...(args as unknown[])), [fn, args] as const) as Promise<T>;
 const door = (page: Page) => moon<Door>(page, "neighbor");
-const house = <T,>(page: Page, fn: string, ...args: unknown[]) => page.evaluate(([fn, args]) => (window as any).__house[fn as string](...(args as unknown[])), [fn, args] as const) as Promise<T>;
+const house = <T,>(page: Page, fn: string, ...args: unknown[]) => page.evaluate(([fn, args]) => window.__house![fn as string](...(args as unknown[])), [fn, args] as const) as Promise<T>;
 const visit = async (page: Page) => (await house<{ visit: string; line: number }>(page, "state")).visit;
-const mittens = (page: Page) => page.evaluate((id) => (window as any).__pocket.found(id), MITTENS);
+const mittens = (page: Page) => page.evaluate((id) => window.__pocket!.found(id), MITTENS);
 const centre = (page: Page) => [page.viewportSize()!.width / 2, page.viewportSize()!.height / 2] as const;
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -37,7 +37,7 @@ test("the door holds you until it slides open, then the mittens wait for his who
   await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
   const d = await door(page);
   await moon(page, "stand", d.yard, d.door);
-  await page.waitForFunction(() => (window as any).__realm.stats().ready.includes("neighbor"), null, { timeout: 40_000 });
+  await page.waitForFunction(() => window.__realm!.stats().ready.includes("neighbor"), null, { timeout: 40_000 });
   await moon(page, "stand", d.front, d.door);
   await page.mouse.click(...centre(page));
 
@@ -47,7 +47,7 @@ test("the door holds you until it slides open, then the mittens wait for his who
   await expect(page).toHaveURL(/\/moon$/);
   await expect(world(page)).toHaveAttribute("data-neighbor-door", "shut");
 
-  await page.evaluate((id) => (window as any).__pocket.hold(id), "neighbor-cease-and-desist");
+  await page.evaluate((id) => window.__pocket!.hold(id), "neighbor-cease-and-desist");
   await page.getByTestId("neighbor-letter-close").click();
   await expect(page.getByTestId("neighbor-letter")).toHaveCount(0, { timeout: 3_000 });
   await moon(page, "stand", d.front, d.door);
@@ -58,7 +58,7 @@ test("the door holds you until it slides open, then the mittens wait for his who
   await expect(world(page)).toHaveAttribute("data-neighbor-talk", "cease", { timeout: 5_000 });
   await expect
     .poll(async () => {
-      await page.evaluate(() => (window as any).__moon.neighbor().skip());
+      await page.evaluate(() => (window as unknown as { __moon: { neighbor(): { skip(): void } } }).__moon.neighbor().skip());
       return (await door(page)).talk;
     }, { intervals: [40], timeout: 10_000 })
     .toBeFalsy();
@@ -72,7 +72,7 @@ test("the door holds you until it slides open, then the mittens wait for his who
   await page.keyboard.up("KeyW");
   expect(Date.now() - opened).toBeLessThan(5_000);
 
-  await page.waitForFunction(() => !!(window as any).__house, null, { timeout: 10_000 });
+  await page.waitForFunction(() => !!window.__house, null, { timeout: 10_000 });
   await expect.poll(() => visit(page), { timeout: 5_000 }).toBe("talking");
   await house(page, "skip");
   await house(page, "skip");

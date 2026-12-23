@@ -15,7 +15,7 @@ const say = async (page: Page, w: string) => {
   await expect(page.getByTestId("secret-typing-text")).toHaveCount(0, { timeout: 3_000 });
 };
 
-const honks = (page: Page) => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired.filter((id) => id === "/sounds/kumquat.mp3").length);
+const honks = (page: Page) => page.evaluate(() => window.__sfx!.fired.filter((id) => id === "/sounds/kumquat.mp3").length);
 
 async function meetTheGoose(page: Page, record = false) {
   await openHome(page);

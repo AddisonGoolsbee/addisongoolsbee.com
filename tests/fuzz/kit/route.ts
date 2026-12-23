@@ -61,7 +61,7 @@ export function routeProbe(id: string, mount: (o: Record<string, unknown>) => Mo
   building(id);
   const place = mount(o);
   building("");
-  const hook = () => window.__look as LookHook | undefined;
+  const hook = () => window.__look! as LookHook | undefined;
   canvas.dispatchEvent(new PointerEvent("pointerdown", { button: 0, pointerId: 9, pointerType: "mouse" }));
   window.dispatchEvent(new PointerEvent("pointerup", { button: 0, pointerId: 9, pointerType: "mouse" }));
   const tick = (dt: number) => {

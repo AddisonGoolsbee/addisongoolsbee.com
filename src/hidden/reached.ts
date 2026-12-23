@@ -36,11 +36,24 @@ export const spotStatus = (): SpotStatus[] => {
   return SPOTS.map((s) => ({ ...s, reached: got.includes(s.id) }));
 };
 
+export interface HiddenZone {
+  center: number[];
+  size: number[];
+  find: number[];
+  world: string;
+}
+
+declare global {
+  interface Window {
+    __hidden?: { list(): SpotStatus[]; table(): void; reset(): void; zones: Map<string, HiddenZone> };
+  }
+}
+
 if (import.meta.env.DEV) {
-  (window as unknown as { __hidden: unknown }).__hidden = {
+  window.__hidden = {
     list: spotStatus,
     table: () => console.table(spotStatus().map(({ id, world, reached, seen, route }) => ({ id, world, reached, seen, route }))),
     reset: () => window.localStorage.removeItem(REACHED_KEY),
-    zones: new Map<string, { center: number[]; size: number[] }>(),
+    zones: new Map(),
   };
 }

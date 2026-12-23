@@ -25,6 +25,12 @@ export interface LockSiteOptions {
   calm?: boolean;
 }
 
+declare global {
+  interface Window {
+    __lockAt?: Record<string, () => number[]>;
+  }
+}
+
 export interface LockSite {
   readonly target: string;
   readonly padlock: ReturnType<typeof createPadlock>;
@@ -44,7 +50,7 @@ export function createLockSite(o: LockSiteOptions): LockSite {
   if (lockOpen(o.id)) padlock.setOpen();
   const id = `lock:${o.id}`;
   const where = () => padlock.hit.getWorldPosition(new Vector3()).toArray();
-  if (import.meta.env.DEV) ((window as unknown as { __lockAt: Record<string, () => number[]> }).__lockAt ??= {})[o.id] = where;
+  if (import.meta.env.DEV) (window.__lockAt ??= {})[o.id] = where;
   const socket = new Vector3();
   let opened = -1;
   let nudged = false;
@@ -102,7 +108,7 @@ export function createLockSite(o: LockSiteOptions): LockSite {
     },
     dispose() {
       off();
-      const at = (window as unknown as { __lockAt?: Record<string, () => number[]> }).__lockAt;
+      const at = window.__lockAt;
       if (at?.[o.id] === where) delete at[o.id];
       padlock.dispose();
     },

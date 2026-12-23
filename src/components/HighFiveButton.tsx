@@ -134,7 +134,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
           data-auto-clapping={autoClapperRunning() ? "" : undefined}
           data-your-turn={autoClapperParked() ? "" : undefined}
           class="gem relative px-9 pt-2 pb-2.5 text-xl sm:text-2xl font-display font-semibold text-ink select-none"
-          style={{ touchAction: "manipulation" } as any}
+          style={{ "touch-action": "manipulation" }}
           onPointerDown={(e) => handleClick(e.timeStamp)}
           onKeyDown={(e) => {
             if (e.key !== "Enter" && e.key !== " ") return;

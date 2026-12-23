@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync, renameSync, readdirSync } from "node:fs";
+import { mkdirSync, writeFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
 

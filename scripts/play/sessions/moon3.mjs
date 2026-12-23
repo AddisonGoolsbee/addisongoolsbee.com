@@ -1,5 +1,5 @@
-import { toMoon, lock, turn, pitch, pano, where, centre } from "./common.mjs";
-import { aim, approach, blob, COLOURS } from "./aim.mjs";
+import { toMoon, lock, turn, pitch, pano, where } from "./common.mjs";
+import { aim, approach, COLOURS } from "./aim.mjs";
 
 export async function labels(h, label) {
   const c = await h.census(label);
@@ -79,7 +79,7 @@ async function pad(h) {
   await toMoon(h);
   await lock(h);
   await turn(h, -66);
-  const b = await approach(h, COLOURS.teal, { maxMs: 25000, until: (b) => b.y > h.H * 0.8 || b.n > 50000, label: "to pad" });
+  await approach(h, COLOURS.teal, { maxMs: 25000, until: (b) => b.y > h.H * 0.8 || b.n > 50000, label: "to pad" });
   await h.hold("KeyW", 900);
   await pitch(h, -70);
   await h.sleep(600);

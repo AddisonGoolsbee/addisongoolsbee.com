@@ -153,7 +153,7 @@ export function createKit(host: Host) {
       }
     });
     if (import.meta.env.DEV) {
-      const hook = (window as unknown as { __hidden?: { zones: Map<string, unknown> } }).__hidden;
+      const hook = window.__hidden;
       hook?.zones.set(id, { center: zone.center.toArray(), size: zone.size.toArray(), find: findAt.toArray(), world: def.world });
       offs.push(() => hook?.zones.delete(id));
     }

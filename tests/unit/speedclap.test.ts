@@ -34,7 +34,7 @@ describe("clap rate", () => {
     for (const rate of [13, 19.5]) {
       const m = meter();
       for (let t = 0, next = 0; t <= 4000; t += FRAME) {
-        while (next <= t) m.hit(next), (next += 1000 / rate);
+        for (; next <= t; next += 1000 / rate) m.hit(next);
         m.tick(t);
         if (t >= 1000) expect(m.shown.toFixed(1)).toBe(rate.toFixed(1));
       }

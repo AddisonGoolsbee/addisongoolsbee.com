@@ -14,11 +14,7 @@ import {
   blurbType,
 } from "../utils/state";
 
-type Props = {
-  handleRecursion: () => void;
-};
-
-const Navbar: Component<Props> = (props) => {
+const Navbar: Component = () => {
   let stop: (() => void) | undefined;
   onCleanup(() => stop?.());
   const arrive = (tab: HTMLButtonElement) =>

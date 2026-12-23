@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
 import { frameOf } from "../../src/engine/portals";
-import { FAR_GALAXY, FAR_MOON, FAR_PLANET, FAR_VIEW, buildFarPlanet } from "../../src/features/neighbor/far/sight";
+import { FAR_GALAXY, FAR_MOON, FAR_VIEW, buildFarPlanet } from "../../src/features/neighbor/far/sight";
 import { BERRY, MOON, RING, SHOAL, WICK } from "../../src/worlds/galaxy/layout";
 import { CARD, PERIGEE, toMoon } from "../../src/worlds/galaxy/sky";
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import Matter from "matter-js";
 import { createStage, type Stage } from "../../src/engine/physics2d";
 import type { FacetSet } from "../../src/features/portrait/sampler";
-import { DYN_STRIDE, FALL, FLY, HOME, IDLE, PortraitSim, REST } from "../../src/features/portrait/simulation";
+import { FALL, FLY, HOME, IDLE, PortraitSim, REST } from "../../src/features/portrait/simulation";
 
 function seeded(seed = 7) {
   let s = seed;

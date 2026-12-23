@@ -4,7 +4,11 @@ import HomePill from "../../components/HomePill";
 import { dissolve, leave, take } from "../../engine/handoff";
 import { createDesk, type Desk, type DeskStatus } from "./world";
 
-type Hook = { __desk?: Desk["probe"] };
+declare global {
+  interface Window {
+    __desk?: Desk["probe"];
+  }
+}
 
 const DeskWorld = () => {
   let root!: HTMLDivElement;
@@ -32,13 +36,13 @@ const DeskWorld = () => {
     });
     root.dataset.ready = "1";
     requestAnimationFrame(() => setFade((f) => ({ ...f, opacity: 0, ms: reduced ? 0 : 900 })));
-    if (import.meta.env.DEV) (window as unknown as Hook).__desk = desk.probe;
+    if (import.meta.env.DEV) window.__desk = desk.probe;
   });
 
   onCleanup(() => {
     desk?.dispose();
     desk = null;
-    if (import.meta.env.DEV) delete (window as unknown as Hook).__desk;
+    if (import.meta.env.DEV) delete window.__desk;
   });
 
   const stop = (e: Event) => e.stopPropagation();

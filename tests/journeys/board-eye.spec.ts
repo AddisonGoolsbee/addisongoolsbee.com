@@ -66,7 +66,6 @@ async function look(cdp: CDPSession, page: Page): Promise<Eye> {
   const cols = new Uint16Array(img.w);
   let n = 0;
   let sx = 0;
-  let sy = 0;
   for (let y = Math.floor(img.h * 0.08); y < img.h; y++)
     for (let x = 0; x < img.w; x++) {
       if (x > img.w * 0.78 && y > img.h * 0.55) continue;
@@ -78,7 +77,6 @@ async function look(cdp: CDPSession, page: Page): Promise<Eye> {
         cols[x]++;
         n++;
         sx += x;
-        sy += y;
       }
     }
   let best = 0;
@@ -89,9 +87,15 @@ async function look(cdp: CDPSession, page: Page): Promise<Eye> {
     if (cols[c] > 1) {
       run += gap + 1;
       gap = 0;
-      if (run > best) (best = run), (end = c);
+      if (run > best) {
+        best = run;
+        end = c;
+      }
     } else if (run && gap < 2) gap++;
-    else (run = 0), (gap = 0);
+    else {
+      run = 0;
+      gap = 0;
+    }
   }
   let rx = 0;
   let ry = 0;

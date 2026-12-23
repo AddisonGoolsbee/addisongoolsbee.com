@@ -3,15 +3,15 @@ import { Component } from "solid-js";
 const code = "__._ .._ .. __ _... .._ ...";
 
 const Dot = () => {
-  return <div data-testid="morse-dot" class="w-1 h-1 rounded-full bg-starlight/50"></div>;
+  return <div data-testid="morse-dot" class="w-1 h-1 rounded-full bg-starlight/50" />;
 };
 
 const Dash = () => {
-  return <div data-testid="morse-dash" class="w-1 h-3 bg-starlight/50"></div>;
+  return <div data-testid="morse-dash" class="w-1 h-3 bg-starlight/50" />;
 };
 
 const Space = () => {
-  return <div data-testid="morse-gap" class="h-1"></div>;
+  return <div data-testid="morse-gap" class="h-1" />;
 }
 
 const KumquatHint: Component = () => {
@@ -28,7 +28,7 @@ const KumquatHint: Component = () => {
         }
       `}
       </style>
-      {Array.from(code).map((char, idx) => {
+      {Array.from(code).map((char) => {
       if (char === ".") {
         return <Dot />;
       }

@@ -17,13 +17,13 @@ describe("crossing: station pod down to the moon", () => {
     forget();
     grantAll();
     const s = realmProbe(headlessRealm({ builds: { station: buildStation, moon: buildMoon }, first: "station" }));
-    (window as unknown as { __station: { skipIntro(): void } }).__station.skipIntro();
+    window.__station!.skipIntro();
     const sw = walker({ id: "station", open: () => s, inside: insideRealm }, s);
     sw.wait(0.5);
     const handle = s.targets!().find((t) => t.id === "pod-handle");
     handle?.grip?.start?.(handle.object.getWorldPosition(new Vector3()));
     sw.wait(1.5, () => false, () => (handle?.grip?.move(0.02), []));
-    handle?.grip?.end?.();
+    handle?.grip?.end?.(false);
     let riding = false;
     const crossed = sw.wait(30, () => s.realm.current === "moon");
     const landed = sw.wait(20, () => {

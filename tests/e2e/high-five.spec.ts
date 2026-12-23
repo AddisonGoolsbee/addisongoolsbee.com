@@ -21,7 +21,7 @@ test("shows the global count and increments it with confetti and a clap", async 
   await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
   expect(calls).toEqual(["GET /get/highfive", "POST /hit/highfive"]);
   await expect.poll(() => page.evaluate(() => document.querySelectorAll("canvas").length)).toBeGreaterThan(canvasesBefore);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("/sounds/clap.mp3");
+  await expect.poll(() => page.evaluate(() => window.__sfx!.fired)).toContain("/sounds/clap.mp3");
 });
 
 const failedReads: { name: string; respond: (route: Route) => Promise<void>; browserError?: RegExp }[] = [
@@ -61,7 +61,7 @@ test("still celebrates without a count when the counter cannot be reached", asyn
   await page.getByRole("button", { name: "Clap", exact: true }).click();
   await refused;
   await expect.poll(() => page.evaluate(() => document.querySelectorAll("canvas").length)).toBeGreaterThan(canvasesBefore);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("/sounds/clap.mp3");
+  await expect.poll(() => page.evaluate(() => window.__sfx!.fired)).toContain("/sounds/clap.mp3");
   await expect(page.getByText(/global claps/)).toHaveCount(0);
 });
 
@@ -79,7 +79,7 @@ test("a refused high five waits out the counter's Retry-After and goes again, wi
   await page.getByRole("button", { name: "Clap", exact: true }).click();
   await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
   await expect.poll(() => sent, { timeout: 5000 }).toEqual(["1", "1"]);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("/sounds/clap.mp3");
+  await expect.poll(() => page.evaluate(() => window.__sfx!.fired)).toContain("/sounds/clap.mp3");
   await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
 });
 
@@ -181,7 +181,7 @@ test("a held pocket item does not get in the way of a high five or its Alt click
   await button.click({ modifiers: ["Alt"] });
   await page.keyboard.up("Alt");
   await expect(page.locator("html")).toHaveAttribute("data-juggling", "");
-  expect(await page.evaluate(() => (window as unknown as { __pocket: { found(id: string): boolean } }).__pocket.found("alt:juggle"))).toBe(true);
+  expect(await page.evaluate(() => window.__pocket!.found("alt:juggle"))).toBe(true);
   await expect(pocket).toHaveAttribute("data-held", "token");
 });
 
@@ -192,7 +192,7 @@ test.describe("with reduced motion", () => {
     await openHome(page);
     await page.getByRole("button", { name: "Clap", exact: true }).click();
     await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("/sounds/clap.mp3");
+    await expect.poll(() => page.evaluate(() => window.__sfx!.fired)).toContain("/sounds/clap.mp3");
     await page.waitForTimeout(500);
     await expect(page.getByTestId("high-five-confetti")).toHaveCount(0);
   });

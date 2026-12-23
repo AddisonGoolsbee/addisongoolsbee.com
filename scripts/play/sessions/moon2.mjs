@@ -1,4 +1,4 @@
-import { toMoon, lock, turn, pitch, pano, where, centre, text } from "./common.mjs";
+import { toMoon, lock, turn, pitch, pano, where } from "./common.mjs";
 
 async function walk(h, ms, label, every = 2000) {
   const t0 = Date.now();

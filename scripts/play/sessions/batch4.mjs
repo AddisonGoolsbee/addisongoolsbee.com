@@ -1,7 +1,6 @@
-import { lock, turn, pitch, pano, where, centre, text } from "./common.mjs";
-import { labels, click } from "./moon3.mjs";
+import { lock, turn, pitch, pano, centre } from "./common.mjs";
+import { labels } from "./moon3.mjs";
 
-const buttons = (c) => c.filter((i) => i.tag === "button" || i.tag === "a" || i.role === "button").map((i) => [(i.text || i.label).slice(0, 30), i.box]);
 
 async function party(h) {
   await h.goto("/");

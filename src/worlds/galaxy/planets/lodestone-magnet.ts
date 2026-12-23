@@ -1,4 +1,4 @@
-import { AdditiveBlending, BoxGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3 } from "three";
+import { AdditiveBlending, BoxGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, TorusGeometry, Vector3 } from "three";
 import { box, sphere, zone, type SphereZone } from "../../../engine/physics3d";
 import { color, faceted, paint, rock } from "../../../engine/style";
 import { orient } from "../kit/art";
