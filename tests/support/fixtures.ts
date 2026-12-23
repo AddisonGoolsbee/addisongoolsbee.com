@@ -225,7 +225,8 @@ export type Access = "all" | "none";
 // software WebGL and real time waits were most of their cost. A test that reads pixels tags itself
 // @draw; one that needs real time (audio clocks, frame rates) tags itself @realtime. Both work as
 // test.use({ draw: true }) or test.use({ warp: 1 }) for a whole spec or describe.
-// Headless Chrome on macOS refuses pointer lock, so GPU runs (on Local 2) stand one in.
+// Headless Chrome can't be trusted with pointer lock: macOS refuses it, and Linux floods itself with
+// synthesized mouse moves (50,000 a second) while it's held, which starves every frame. e2e stands one in.
 const fakePointerLock = () => {
   let held: Element | null = null;
   const set = (el: Element | null) => {
@@ -287,7 +288,7 @@ export const test = base.extend<Options & Fixtures, WorkerOptions>({
       }
       if (lite && e2e) await context.addInitScript(installLite);
       if (e2e && !draw && !testInfo.tags.includes("@draw")) await context.addInitScript(installNoDraw);
-      if (e2e && process.env.GPU) await context.addInitScript(fakePointerLock);
+      if (e2e) await context.addInitScript(fakePointerLock);
       await context.route("**/*", (route: Route) => {
         const url = new URL(route.request().url());
         if (url.origin === origin && url.pathname.startsWith(`${DEV_COUNTER_PATH}/`)) {

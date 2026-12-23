@@ -425,9 +425,17 @@ test.describe("vault", () => {
   });
 
   test("arriving by freight rides down into the cabinet and steps out into the archive", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __phases: string[] };
+      w.__phases = [];
+      new MutationObserver(() => {
+        const phase = document.querySelector<HTMLElement>("[data-testid=vault]")?.dataset.phase;
+        if (phase && phase !== w.__phases.at(-1)) w.__phases.push(phase);
+      }).observe(document, { childList: true, subtree: true, attributeFilter: ["data-phase"] });
+    });
     await arrive(page, { edge: "freight", offset: [0, 6, -1.5], yaw: Math.PI, pitch: 0, velocity: [0, -9, 0], phase: "ride" });
-    await expect(vault(page)).toHaveAttribute("data-phase", "ride");
     await expect(vault(page)).toHaveAttribute("data-phase", "walk", { timeout: 10_000 });
+    expect(await page.evaluate(() => (window as unknown as { __phases: string[] }).__phases.slice(-2))).toEqual(["ride", "walk"]);
     await expect(vault(page)).toHaveAttribute("data-area", "archive");
     await expect(vault(page)).toHaveAttribute("data-lock", "open");
     await expect.poll(async () => (await state(page)).cabinet).toBeGreaterThan(0.6);

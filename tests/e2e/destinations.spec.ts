@@ -49,8 +49,10 @@ test.describe("desktop", () => {
   for (const { id, toy, path } of bodies) {
     test(`clicking the ${id} flies into ${path}`, { tag: "@realtime" }, async ({ page }) => {
       await page.addInitScript(() => {
-        const w = window as unknown as { __pushed: unknown[] };
+        const w = window as unknown as { __pushed: unknown[]; __veiled: boolean };
         w.__pushed = [];
+        w.__veiled = false;
+        new MutationObserver(() => (w.__veiled ||= !!document.querySelector("[data-testid=destination-veil]"))).observe(document, { childList: true, subtree: true });
         const push = history.pushState.bind(history);
         history.pushState = (state, unused, url) => {
           w.__pushed.push(structuredClone(state));
@@ -60,8 +62,8 @@ test.describe("desktop", () => {
       await ready(page);
       const { x, y } = await center(page.getByTestId(toy));
       await knock(page, x, y, id === "moon" ? 4 : 1);
-      await expect(veil(page)).toBeVisible();
       await expect(page).toHaveURL(path, { timeout: 15_000 });
+      expect(await page.evaluate(() => (window as unknown as { __veiled: boolean }).__veiled), "a veil covers the flight").toBe(true);
       const pushed = await page.evaluate(() => (window as unknown as { __pushed: { handoff?: unknown }[] }).__pushed.map((s) => s?.handoff));
       expect(pushed).toContainEqual({ edge: `home-${id}`, offset: [0, 0, 0], yaw: 0, pitch: 0, velocity: [0, 0, 0] });
     });
