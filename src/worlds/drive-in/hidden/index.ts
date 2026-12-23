@@ -16,7 +16,7 @@ export const JUG_HOMES = [
   [-17.5, 13.55],
 ].map(([x, z]) => new Vector3(x, 0.03, z));
 
-export const HUT = { x0: 15.5, x1: 18.5, z0: 10, z1: 13, h: 2.9, wall: 0.2, hole: { z0: 11, z1: 12, h: 1.3 } };
+export const HUT = { x0: 15.5, x1: 18.5, z0: 11.7, z1: 14.7, h: 2.9, wall: 0.2, hole: { z0: 12.7, z1: 13.7, h: 1.3 } };
 
 export const TOWER = { x: 17, z: -3, top: 4.6, deck: 2.2 };
 export const CRATE = 1.1;

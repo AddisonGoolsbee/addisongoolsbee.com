@@ -2,6 +2,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Group, MeshBasicMaterial, Vector3 } from "three";
 import { World, zone } from "../../src/engine/physics3d";
+import { createLightRide } from "../../src/engine/lightRide";
+import { LIGHT, RIDE_UP, lightDir } from "../../src/worlds/drive-in/routes";
 import { buildBooth, buildCars, buildGate, buildLot, buildNucleus, buildScreen, buildSnackBar } from "../../src/worlds/drive-in/lot";
 import { BOARD, CRATE, CRATE_HOMES, HUT, LIFT, TOWER, mountHidden } from "../../src/worlds/drive-in/hidden";
 import { sim } from "./hidden-harness";
@@ -80,6 +82,27 @@ describe("the marquee", () => {
       for (let i = 0; i < 3; i++) s.hop(new Vector3((BOARD.x0 + BOARD.x1) / 2, BOARD.top, (BOARD.z0 + BOARD.z1) / 2), { seconds: 3, run: true });
       expect(s.feet().y).toBeLessThan(BOARD.top - 1);
       expect(s.reached("drivein-marquee")).toBe(false);
+    }
+  });
+});
+
+describe("the light from the lighthouse", () => {
+  it("carries you down to its pool without touching anything, from anywhere across the beam", () => {
+    const dir = lightDir();
+    const side = new Vector3(0, 1, 0).cross(dir).normalize();
+    for (const off of [-0.6, -0.3, 0, 0.3, 0.6]) {
+      const s = lot(new Vector3(0, 0, 0));
+      const from = LIGHT.pool.clone().add(new Vector3(0, RIDE_UP, 0));
+      const ride = createLightRide(s.character);
+      s.character.teleport(from.clone().addScaledVector(dir, 30).addScaledVector(side, off).add(new Vector3(0, -s.character.ride, 0)), new Vector3(0, 1, 0));
+      ride.start({ from, dir, radius: LIGHT.r, hold: [0, 60] }, -12, true);
+      const stop = s.world.onStep((h) => void (ride.shaft && ride.step(h) === "low" && ride.stop()));
+      s.until(15, () => !ride.shaft);
+      stop();
+      const at = s.character.body.position.clone().sub(from);
+      expect(ride.shaft).toBe(null);
+      expect(Math.hypot(at.x, at.z), `${off} m off the middle, lands at the pool`).toBeLessThan(0.8);
+      expect(Math.abs(at.dot(side) - off), `${off} m off the middle, nothing pushed you sideways`).toBeLessThan(0.05);
     }
   });
 });
