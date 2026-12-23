@@ -1,6 +1,6 @@
 import { createEffect, createSignal, For, on, onCleanup, onMount, type Component } from "solid-js";
 import { Art } from "./art";
-import { LOOSE, type LooseId } from "./loose";
+import { LOOSE, type LooseId } from "./looseItems";
 import { createRig, type Rig } from "./rig";
 import type { Plan } from "./set";
 import type { Sound } from "./sound";

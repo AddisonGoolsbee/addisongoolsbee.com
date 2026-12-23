@@ -2,7 +2,7 @@ import { joinStage, onTick, wakeStage } from "../../engine/physics2d/loop";
 import type { Layer, MBody, Stage } from "../../engine/physics2d/stage";
 import type { Body, MoonRenderer } from "../moon/renderer";
 import { grabbable, pointer } from "./interaction";
-import type { DestinationId } from "./destinations";
+import type { DestinationId } from "./destinationState";
 import { calm as calmFeel, lively, Toy } from "./physics";
 import { RESET_EVENT } from "../../secrets/resetEvent";
 import { sfx } from "../../engine/sound";

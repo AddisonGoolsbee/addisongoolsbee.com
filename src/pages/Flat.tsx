@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from "@solidjs/router";
 import { createEffect, createRenderEffect, createSignal, lazy, on, onCleanup, onMount, Show, Suspense, untrack } from "solid-js";
 import Stylesheet from "../components/Stylesheet";
 import liveCss from "../index.css?inline";
-import { flatAway, loadProjects, prefetchWhenIdle, setFlatAway, type FlatStage } from "./flat";
+import { flatAway, loadProjects, prefetchWhenIdle, setFlatAway, type FlatStage } from "./flatStage";
 
 const Home = lazy(() => import("./Home"));
 const Projects = lazy(loadProjects);

@@ -4,7 +4,7 @@ import Logo from "../features/logo/Logo";
 import { partyTab, partyTabArrived, partyTabSettled } from "../features/party/unlock";
 import { celebrate } from "../features/party/arrival";
 import { A } from "@solidjs/router";
-import { prefetchProjects } from "../pages/flat";
+import { prefetchProjects } from "../pages/flatStage";
 import {
   togglePartyMode,
   toggleChangelog,

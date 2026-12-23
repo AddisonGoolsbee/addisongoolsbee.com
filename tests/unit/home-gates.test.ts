@@ -5,7 +5,7 @@ const load = async (open: boolean, held: string[]) => {
   vi.resetModules();
   vi.stubEnv("VITE_ARCADE_OPEN", open ? "1" : "");
   localStorage.setItem("keys", JSON.stringify({ v: 1, keys: held }));
-  return import("../../src/features/space/destinations");
+  return import("../../src/features/space/destinationState");
 };
 
 afterEach(() => {

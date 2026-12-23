@@ -5,7 +5,7 @@ import { partyModeActive } from "../../utils/state";
 import { partyShowing } from "../../components/Party";
 import { moonMesh, moonletMesh } from "../moon/mesh";
 import { berryBeltMesh, berryLitMesh, berryMoonletMesh, berryPlanetMesh, CHASE, ringBandsMesh, ringPlanetMesh } from "./meshes";
-import { knocks, unlocked } from "./destinations";
+import { knocks, unlocked } from "./destinationState";
 import { FRAMES, layout, MOON } from "./layout";
 import { plantRoom } from "../plant/bounds";
 import Planet, { planetCanvases } from "./Planet";

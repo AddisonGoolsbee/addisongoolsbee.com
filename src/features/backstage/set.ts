@@ -1,6 +1,6 @@
 import type { Layer } from "./discover";
 import { area, type Rect } from "./layers";
-import type { LooseId, Spot } from "./loose";
+import type { LooseId, Spot } from "./looseItems";
 import { apply, invert, planeToScreen } from "./plane";
 import { mirror } from "./room";
 import type { Metrics } from "./spring";

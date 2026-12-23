@@ -4,7 +4,7 @@ import type { Mesh } from "../moon/mesh";
 import { createMoonRenderer, type Body, type MoonRenderer } from "../moon/renderer";
 import type { Home } from "./layout";
 import { animateToy, type Band, type Pose } from "./toy";
-import { knocks, unlocked, type DestinationId } from "./destinations";
+import { knocks, unlocked, type DestinationId } from "./destinationState";
 
 const SWELL = 0.16;
 const GLOW = 0.1;

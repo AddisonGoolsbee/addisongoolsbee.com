@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Layer } from "../../src/features/backstage/discover";
-import { bounds, LOOSE } from "../../src/features/backstage/loose";
+import { bounds, LOOSE } from "../../src/features/backstage/looseItems";
 import { apply, planeToScreen } from "../../src/features/backstage/plane";
 import { placeLabel, plan } from "../../src/features/backstage/set";
 import { stageMetrics } from "../../src/features/backstage/spring";

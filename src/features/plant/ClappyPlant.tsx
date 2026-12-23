@@ -6,7 +6,7 @@ import { palette } from "../../palette";
 import { highFivePress, myHighFives } from "../../secrets/spots/highfives";
 import { takeover } from "../../utils/takeover";
 import { keys } from "../../secrets/keys";
-import { flatAway } from "../../pages/flat";
+import { flatAway } from "../../pages/flatStage";
 import { message } from "../../utils/message";
 import { createMoonRenderer, type Body } from "../moon/renderer";
 import { entranceEnd, LEAF_OPEN, potPose, REST, stemHeight } from "./entrance";

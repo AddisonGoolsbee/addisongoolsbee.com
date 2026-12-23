@@ -1,4 +1,4 @@
-import { unlocked, type DestinationId } from "../../space/destinations";
+import { unlocked, type DestinationId } from "../../space/destinationState";
 import { homePlanet, juggleOnlyPlanet } from "./kit/planets";
 import type { Skin } from "./types";
 

@@ -6,7 +6,7 @@ import { Portal } from "solid-js/web";
 import { changelogVisible } from "../../utils/state";
 import { freeFor, holdTakeover } from "../../utils/takeover";
 import { sfx } from "../../engine/sound";
-import { bodies, departure, DESTINATIONS, forgetTaps, knocked, knocks, setDeparture, setKnocked, setKnocks, setTapped, tapped, targetOf, unlocked, type Destination, type DestinationId } from "./destinations";
+import { bodies, departure, DESTINATIONS, forgetTaps, knocked, knocks, setDeparture, setKnocked, setKnocks, setTapped, tapped, targetOf, unlocked, type Destination, type DestinationId } from "./destinationState";
 
 const worlds = import.meta.glob("../../worlds/*/index.tsx");
 const prefetch = (d: Destination) => void worlds[`../../worlds${targetOf(d).href}/index.tsx`]();

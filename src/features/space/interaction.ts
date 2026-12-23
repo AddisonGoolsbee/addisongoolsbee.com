@@ -1,7 +1,7 @@
 import { releaseVelocity, type Sample, type Toy } from "./physics";
 import { acquireStage, releaseStage, wakeStage as wake } from "../../engine/physics2d/loop";
 import { freeFor, takeover } from "../../utils/takeover";
-import { addBody, holdTap, tap, type DestinationId } from "./destinations";
+import { addBody, holdTap, tap, type DestinationId } from "./destinationState";
 
 export interface Grabbable {
   el: HTMLElement;

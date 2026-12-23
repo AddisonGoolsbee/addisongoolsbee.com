@@ -1,5 +1,5 @@
 import { Match, Switch, type Component } from "solid-js";
-import type { LooseId } from "./loose";
+import type { LooseId } from "./looseItems";
 import { Tally } from "./props";
 
 const Jug: Component<{ water: number }> = (props) => (

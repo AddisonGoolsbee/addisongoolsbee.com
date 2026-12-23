@@ -2,7 +2,7 @@ import type MatterType from "matter-js";
 import { acquireStage, releaseStage, wakeStage } from "../../engine/physics2d/loop";
 import type { Stage } from "../../engine/physics2d/stage";
 import { capSpeed, gripForce, nudge } from "./grip";
-import { bounds, LOOSE, type LooseDef, type LooseId } from "./loose";
+import { bounds, LOOSE, type LooseDef, type LooseId } from "./looseItems";
 import { apply, invert, planeToScreen } from "./plane";
 import type { Plan } from "./set";
 import type { Sound } from "./sound";

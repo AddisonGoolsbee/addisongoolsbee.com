@@ -10,7 +10,7 @@ import { css } from "./style";
 import { createWorld, type HoverInfo, type World } from "./world";
 import HomePill from "../../components/HomePill";
 import { dissolve, take } from "../../engine/handoff";
-import type { FlatStage } from "../../pages/flat";
+import type { FlatStage } from "../../pages/flatStage";
 import { grab, render } from "./snapshot";
 import { follow, followers, frame, hide, matrix, outside, pin, rooted, settled } from "./zoom";
 

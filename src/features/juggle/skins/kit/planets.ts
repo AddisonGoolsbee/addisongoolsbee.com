@@ -3,7 +3,7 @@ import { lathe, rod } from "../../../../engine/style/shapes";
 import { ramps, rgb } from "../../../../palette";
 import { buildRock, hash as rockHash, moonMesh, norm, spot, type Crater, type V } from "../../../moon/mesh";
 import { berryBeltMesh, berryLitMesh, berryPlanetMesh, ringBandsMesh, ringMesh, ringPlanetMesh, shardsMesh } from "../../../space/meshes";
-import type { DestinationId } from "../../../space/destinations";
+import type { DestinationId } from "../../../space/destinationState";
 import { Build, ballOf, cached, fit, hex, mix, type P3 } from "./look";
 
 const pose = (euler: P3, scale: number | P3 = 1, at: P3 = [0, 0, 0]) =>

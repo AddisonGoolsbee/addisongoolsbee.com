@@ -1,5 +1,5 @@
 import { partyShowing } from "../../components/Party";
-import { flatAway } from "../../pages/flat";
+import { flatAway } from "../../pages/flatStage";
 import { currentLooks } from "../../secrets/look";
 import { changelogVisible, HOME_PORTRAIT, partyModeActive, profileSrc, recursionLevel } from "../../utils/state";
 import { takeover } from "../../utils/takeover";
