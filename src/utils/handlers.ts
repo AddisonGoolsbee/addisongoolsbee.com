@@ -98,9 +98,9 @@ export const reset = () => {
 export const SANDWICHES = 50;
 export const sandwichSrc = (n: number) => `/images/sandwiches/${n}.webp`;
 export const isSandwich = (src: string) => src.startsWith("/images/sandwiches/");
-const pickSandwich = (not = -1) => {
+const pickSandwich = (not: number) => {
   const n = Math.floor(Math.random() * (SANDWICHES - 1));
-  return not >= 0 && n >= not ? n + 1 : n;
+  return n >= not ? n + 1 : n;
 };
 let nextSandwich = Math.floor(Math.random() * SANDWICHES);
 const fullSrc = (src: string) => src.replace("/images/sandwiches/", "/images/sandwiches/full/");
@@ -124,20 +124,21 @@ export const preloadSandwich = () => {
   sharpen(src);
 };
 
-export const SANDWICH = (): Move[] => {
-  const n = nextSandwich;
-  nextSandwich = pickSandwich(n);
-  preloadSandwich();
-  return [{ channel: "persona", id: "sandwich", data: { name: "Sandwich", portrait: sandwichSrc(n), blurb: SANDWICH_BLURB } }];
-};
-
 const SANDWICH_BLURB = "I'm a sandwich. A good one, too. Fresh bread, everything stacked right, nothing falling out the back. I don't code, I don't hike, I don't juggle. I just spin here and wait for someone to eat me.";
 
 const PRINTER_BLURB = "I'm a printer. You tried to print the page so now you get me instead. I do paper. I jam a little, mostly when you're in a hurry. Low on cyan, always. If you can find my résumé, I printed a PDF with a secret in it. It's the name across the top.";
 
 export const PRINTER: Move[] = [{ channel: "persona", id: "printer", data: { name: "Printer", portrait: "/images/printer.png", resume: "printer.pdf", blurb: PRINTER_BLURB } }];
 
-export const sandwich = () => toggleMoves(SANDWICH());
+const SANDWICH = (n: number): Move[] => [{ channel: "persona", id: "sandwich", data: { name: "Sandwich", portrait: sandwichSrc(n), blurb: SANDWICH_BLURB } }];
+
+export const sandwich = () => {
+  const lunch = SANDWICH(nextSandwich);
+  if (movesOn(lunch)) return hideMoves(lunch);
+  showMoves(lunch);
+  nextSandwich = pickSandwich(nextSandwich);
+  preloadSandwich();
+};
 
 export const printer = () => showMoves(PRINTER);
 
