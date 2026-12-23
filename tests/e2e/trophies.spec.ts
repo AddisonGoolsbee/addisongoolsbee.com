@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
-import { openHome, waitForEntrance } from "../support/site";
+import { openHome, recordAttribute, waitForEntrance } from "../support/site";
 
 
 const moment = (page: Page) => page.getByTestId("trophy-moment");
@@ -20,11 +20,11 @@ async function fresh(page: Page) {
 test.describe("trophies", () => {
   test("a won trophy flies in, says where it went and is won once", async ({ page }) => {
     await fresh(page);
+    const phases = await recordAttribute(page, "trophy-moment", "data-phase");
     expect(await page.evaluate(() => window.__trophies!.award("ten-million"))).toBe(true);
     await expect(moment(page)).toHaveAttribute("data-trophy", "ten-million");
     await expect(page.getByTestId("trophy-moment-name")).toHaveText("Ten Million Claps");
-    await expect(moment(page)).toHaveAttribute("data-phase", "hold", { timeout: 10_000 });
-    await expect(moment(page)).toHaveAttribute("data-phase", "out", { timeout: 10_000 });
+    await expect.poll(phases, { timeout: 20_000 }).toEqual(["in", "hold", "out"]);
     await expect(page.getByRole("status").filter({ hasText: "Added to trophy room" })).toBeVisible();
     await expect(moment(page)).toHaveCount(0, { timeout: 10_000 });
     expect(await page.evaluate(() => window.__trophies!.award("ten-million"))).toBe(false);

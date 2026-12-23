@@ -1,6 +1,6 @@
 import { expect, test } from "../support/fixtures";
 import type { Page } from "@playwright/test";
-import { pageTime } from "../support/site";
+import { moveMouse, pageTime } from "../support/site";
 
 type Point = [number, number, number];
 interface Door {
@@ -51,7 +51,7 @@ test("the door holds you until it slides open, then the mittens wait for his who
   await page.getByTestId("neighbor-letter-close").click();
   await expect(page.getByTestId("neighbor-letter")).toHaveCount(0, { timeout: 3_000 });
   await moon(page, "stand", d.front, d.door);
-  await page.mouse.move(...centre(page));
+  await moveMouse(page, ...centre(page));
   await moon(page, "face", d.door);
   await expect(world(page)).toHaveAttribute("data-hover", "neighbor-door");
   await page.mouse.click(...centre(page));

@@ -91,3 +91,27 @@ export const activeChangelogCard = (page: Page) => changelog(page).getByTestId("
 export const liveChangelogCard = (page: Page) => changelogCards(page).first();
 
 export const versionLabel = (version: string) => new RegExp(`^Version ${version.replace(/\./g, "\\.")}(?![\\d.])`);
+
+// Chrome hands mouse moves to the page on the next frame, so a view set right after one can still be turned by it
+export async function moveMouse(page: Page, x: number, y: number) {
+  await page.mouse.move(x, y);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+}
+
+// Records every value an attribute takes, for states that can come and go between two looks from the test
+export async function recordAttribute(page: Page, testId: string, name: string) {
+  const seen = await page.evaluateHandle(
+    ({ testId, name }) => {
+      const values: string[] = [];
+      const look = () => {
+        const value = document.querySelector(`[data-testid="${testId}"]`)?.getAttribute(name);
+        if (value != null && value !== values.at(-1)) values.push(value);
+      };
+      new MutationObserver(look).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: [name] });
+      look();
+      return values;
+    },
+    { testId, name },
+  );
+  return () => seen.jsonValue();
+}

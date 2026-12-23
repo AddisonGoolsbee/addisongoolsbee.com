@@ -1,5 +1,5 @@
 import { test, expect } from "../support/fixtures";
-import { openHome, secretMessage } from "../support/site";
+import { moveMouse, openHome, secretMessage } from "../support/site";
 import type { Page } from "@playwright/test";
 
 type Point = [number, number, number];
@@ -43,7 +43,7 @@ async function talkThrough(page: Page) {
 async function knock(page: Page, talk: string) {
   const d = await door(page);
   if (!(await page.evaluate(() => !!document.pointerLockElement))) await page.mouse.click(...centre(page));
-  await page.mouse.move(...centre(page));
+  await moveMouse(page, ...centre(page));
   await page.evaluate((p) => (window as unknown as { __moon: Probe }).__moon.face(p), d.door);
   await expect(world(page)).toHaveAttribute("data-hover", "neighbor-door");
   await page.mouse.click(...centre(page));

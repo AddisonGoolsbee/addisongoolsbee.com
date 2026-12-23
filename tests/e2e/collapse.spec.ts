@@ -446,12 +446,12 @@ test.describe("pull cord collapse on a phone", () => {
       const b = (await words.nth(n - 2 - k * 7).boundingBox())!;
       await swipe(cdp, { x: b.x + b.width / 2, y: b.y + b.height / 2 }, 40 - (b.x + b.width / 2), 800 - (b.y + b.height / 2), 10);
     }
-    const bag = await page.getByTestId("pocket").evaluate((host) => {
-      const r = host.shadowRoot!.querySelector('[data-testid="pocket-pouch"]')!.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    });
     await page.waitForTimeout(1_000);
-    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.getAttribute("data-testid"), bag)).toBe("pocket");
+    const onTop = await page.getByTestId("pocket").evaluate((host) => {
+      const r = host.shadowRoot!.querySelector('[data-testid="pocket-pouch"]')!.getBoundingClientRect();
+      return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === host;
+    });
+    expect(onTop).toBe(true);
 
     await settles(page, "idle", () => flick(cdp, page, /rising|idle/));
     await expect(scene(page)).toHaveCount(0);
