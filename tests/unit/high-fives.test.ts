@@ -2,6 +2,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const said: string[] = [];
+vi.mock("../../src/features/neighbor/ink", () => ({ inked: () => () => true }));
 vi.mock("../../src/utils/handlers", () => ({ showSecretMessage: (text: string) => said.push(text) }));
 
 let tail = Promise.resolve();

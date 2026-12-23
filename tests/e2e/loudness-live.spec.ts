@@ -12,7 +12,7 @@ declare global {
   }
 }
 
-const TARGET = { tick: -40, feedback: -32, impact: -30, ambience: -36 };
+const TARGET = { tick: -40, typing: -34, feedback: -32, impact: -30, ambience: -36 };
 const TOLERANCE = 3;
 const LEAD = 0.3;
 const TAKEOFF = 0.85;
@@ -311,19 +311,20 @@ test.describe("loudness through the page's own output", () => {
     const foot = await onFoot(page);
     await page.setViewportSize(wide);
     const bed = await deskBed(page);
-    const impact = TARGET.impact - TARGET.feedback;
     const off: Record<string, number> = {};
-    for (const [name, l] of Object.entries({
-      "jump takeoff": jump.off,
-      "jump landing": jump.land,
-      "ring takeoff": ring.off,
-      "ring landing": ring.land,
-      walking: foot.walk,
-      running: foot.run,
-      "running jump landing": foot.land,
-    })) {
-      off[name] = round(l.lufs - five.lufs - impact);
-      off[`${name}, loudest 50 ms`] = round(l.rms50 - five.rms50 - impact);
+    const heardAs: [string, Pick<Level, "lufs" | "rms50">, "impact" | "typing"][] = [
+      ["jump takeoff", jump.off, "impact"],
+      ["jump landing", jump.land, "impact"],
+      ["ring takeoff", ring.off, "impact"],
+      ["ring landing", ring.land, "impact"],
+      ["walking", foot.walk, "typing"],
+      ["running", foot.run, "typing"],
+      ["running jump landing", foot.land, "impact"],
+    ];
+    for (const [name, l, category] of heardAs) {
+      const target = TARGET[category] - TARGET.feedback;
+      off[name] = round(l.lufs - five.lufs - target);
+      off[`${name}, loudest 50 ms`] = round(l.rms50 - five.rms50 - target);
     }
     off["desk bed"] = round(bed.steady - five.lufs - (TARGET.ambience - TARGET.feedback));
     console.log(JSON.stringify({ five: round(five.lufs), fiveRms50: round(five.rms50), off }));

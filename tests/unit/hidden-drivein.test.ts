@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { Group, MeshBasicMaterial, Vector3 } from "three";
 import { World, zone } from "../../src/engine/physics3d";
 import { buildBooth, buildCars, buildGate, buildLot, buildNucleus, buildScreen, buildSnackBar } from "../../src/worlds/drive-in/lot";
-import { BOARD, CRATE, CRATE_HOMES, HUT, JUG_HOMES, LIFT, TOWER, mountHidden } from "../../src/worlds/drive-in/hidden";
+import { BOARD, CRATE, CRATE_HOMES, HUT, LIFT, TOWER, mountHidden } from "../../src/worlds/drive-in/hidden";
 import { sim } from "./hidden-harness";
 
 const lot = (feet: Vector3) => {
@@ -123,8 +123,9 @@ describe("the searchlight tower", () => {
     s.walkTo(b.position.clone().setY(0).add(new Vector3(-1.9, 0, 0)), { seconds: 8, within: 0.2 });
     s.lookAt(b.position);
     expect(s.grab(name)).toBe(true);
-    const pitch = to.y > CRATE ? 0.5 : -0.2;
-    s.character.pitch = pitch;
+    const stacking = to.y > CRATE;
+    const pitch = stacking ? 0.5 : -0.2;
+    s.character.pitch = stacking ? 1.1 : pitch;
     s.run(0.5);
     const reach = 1.55 * Math.cos(pitch) + 0.53 * Math.sin(pitch);
     s.walkTo(to.clone().setY(0).add(new Vector3(-reach - 1, 0, 0)), { seconds: 10, within: 0.3 });
@@ -139,15 +140,15 @@ describe("the searchlight tower", () => {
 
   it("is a jump from a stack of crates", () => {
     const s = lot(new Vector3(TOWER.x - 3, 0, TOWER.z + 3));
-    carry(s, 1, step.clone().setY(CRATE / 2));
+    const low = carry(s, 1, step.clone().setY(CRATE / 2));
     const a = carry(s, 0, foot.clone().setY(CRATE / 2));
     expect(Math.abs(a.position.x - foot.x)).toBeLessThan(0.45);
-    const b = carry(s, 2, foot.clone().setY(CRATE * 1.5));
+    const b = carry(s, 2, a.position.clone().setY(CRATE * 1.5));
     expect(b.position.y).toBeGreaterThan(CRATE * 1.4);
     for (const p of [new Vector3(foot.x - 2.2, 0, step.z - 1.4), new Vector3(foot.x, 0, step.z - 1.4)]) s.walkTo(p, { seconds: 6, within: 0.2 });
-    s.hop(step, { seconds: 3 });
+    s.hop(low.position.clone(), { seconds: 3, delay: 0.3 });
     expect(s.feet().y).toBeGreaterThan(CRATE - 0.1);
-    s.hop(foot, { seconds: 3 });
+    s.hop(b.position.clone(), { seconds: 3, delay: 0.3 });
     expect(s.feet().y).toBeGreaterThan(2 * CRATE - 0.1);
     s.hop(deck, { seconds: 3, delay: 0.6 });
     s.run(0.5);

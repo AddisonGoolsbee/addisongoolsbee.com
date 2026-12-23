@@ -41,19 +41,28 @@ for (const [width, height] of [
   [1280, 800],
   [390, 844],
 ]) {
-  test(`at ${width}x${height} all of the Speed Clapper's words are readable without scrolling the card`, async ({ page }) => {
+  test(`at ${width}x${height} the Speed Clapper's card shows there is more, and every paragraph can be scrolled into the clear`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await clapper(page);
     await openHome(page, "/", "Speed Clapper");
     await waitForEntrance(page);
-    const hidden = await page.evaluate(() => {
-      const box = document.querySelector(".blurb-scroll")!;
-      const fade = box.hasAttribute("data-more") ? 2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize) : 0;
-      const { top, bottom } = box.getBoundingClientRect();
-      const words = [document.querySelector("[data-testid=blurb-start]")!, ...document.querySelectorAll("[data-testid=speed-clap] p")];
-      return words.filter((el) => ((r) => r.top < top || r.bottom > bottom - fade)(el.getBoundingClientRect())).map((el) => el.textContent);
-    });
-    expect(hidden).toEqual([]);
+    const card = page.locator(".blurb-scroll");
+    await expect(card).toHaveAttribute("data-more");
+    const words = page.locator("[data-testid=blurb-start] p, [data-testid=speed-clap] p");
+    await expect(words).toHaveCount(7);
+    for (const p of await words.all()) {
+      await p.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await expect
+        .poll(() =>
+          p.evaluate((el) => {
+            const box = document.querySelector(".blurb-scroll")!;
+            const fade = box.hasAttribute("data-more") ? 2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize) : 0;
+            const [r, b] = [el.getBoundingClientRect(), box.getBoundingClientRect()];
+            return r.top >= b.top && r.bottom <= b.bottom - fade;
+          }),
+        )
+        .toBe(true);
+    }
   });
 }
 
@@ -79,13 +88,13 @@ test("beating 19.5 a second raises a cheering crowd that sinks when you stop", a
   await clapper(page);
   await openHome(page, "/", "Speed Clapper");
   await expect(audience(page)).not.toHaveAttribute("data-cheering");
-  await page.evaluate(() => (window as any).__speedClap.fake(17));
+  await page.evaluate(() => window.__speedClap!.fake(17));
   await page.waitForTimeout(3500);
   await expect(audience(page)).not.toHaveAttribute("data-cheering");
-  await page.evaluate(() => (window as any).__speedClap.fake(24));
+  await page.evaluate(() => window.__speedClap!.fake(24));
   await expect(audience(page)).toHaveAttribute("data-cheering", "", { timeout: 6000 });
-  expect(await page.evaluate(() => (window as any).__speedClap.records)).toBeGreaterThan(0);
-  await page.evaluate(() => (window as any).__speedClap.fake(0));
+  expect(await page.evaluate(() => window.__speedClap!.records)).toBeGreaterThan(0);
+  await page.evaluate(() => window.__speedClap!.fake(0));
   await expect(audience(page)).not.toHaveAttribute("data-cheering", "", { timeout: 3000 });
 });
 

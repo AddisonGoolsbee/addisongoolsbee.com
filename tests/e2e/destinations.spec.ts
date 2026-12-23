@@ -276,6 +276,7 @@ test.describe("before the moon is known", () => {
     const other = await context.newPage();
     await other.goto("/pocket-test");
     await other.evaluate(() => localStorage.setItem("keys", JSON.stringify({ v: 1, keys: ["moon"] })));
+    await page.bringToFront();
     await expect(moon).toHaveAttribute("data-state", "bouncing");
     await expect(moon).toHaveAttribute("data-near", "0");
   });

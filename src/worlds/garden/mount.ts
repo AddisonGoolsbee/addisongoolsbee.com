@@ -164,8 +164,6 @@ export function mountGarden(h: GardenHost) {
   doorBody.teleport(placed.p, placed.q);
   const hingeAt = toHost(hinge.position);
   let lastGrip = 0;
-  let grabbedAt = 0;
-  let swung = 0;
   const offs: (() => void)[] = [];
   offs.push(
     h.interact.register({
@@ -177,11 +175,9 @@ export function mountGarden(h: GardenHost) {
         start: () => {
           door.held = true;
           door.vel = 0;
-          lastGrip = grabbedAt = performance.now();
-          swung = 0;
+          lastGrip = performance.now();
         },
         move: (a) => {
-          swung += Math.abs(a);
           const before = door.angle;
           door.angle = Math.min(DOOR_OPEN, Math.max(0, before + a));
           const t = performance.now();
@@ -190,9 +186,9 @@ export function mountGarden(h: GardenHost) {
           if (before < 0.02 && door.angle >= 0.02) synth.noise({ dur: 0.35, gain: 0.05, freq: 380, to: 220, q: 3 });
           return door.angle - before;
         },
-        end: () => {
+        end: (tap) => {
           door.held = false;
-          door.vel = swung < 0.03 && performance.now() - grabbedAt < 350 ? (door.angle > DOOR_OPEN / 2 ? -3.2 : 3.2) : Math.max(-3, Math.min(3, door.vel));
+          door.vel = tap ? (door.angle > DOOR_OPEN / 2 ? -3.2 : 3.2) : Math.max(-3, Math.min(3, door.vel));
         },
       },
     }),
