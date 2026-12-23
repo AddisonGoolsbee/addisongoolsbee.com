@@ -17,7 +17,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   fullyParallel: true,
   // a worker uses about 2.5 cores with WebGL draws skipped
-  workers: process.env.CI ? 2 : fit(freeCores() / 2.5, 2, 12),
+  workers: process.env.CI ? 1 : fit(freeCores() / 2.5, 2, 12),
   reporter: [[process.env.CI ? "github" : "list"], ["./tests/support/speed-reporter.ts"]],
   timeout: 30_000,
   expect: { timeout: 7_000 },

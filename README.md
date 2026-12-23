@@ -42,6 +42,9 @@ Shared 3D physics, the 2D home page stage, look, interaction labels and the low-
 
 Install a browser once with `pnpm exec playwright install chromium`, or set `PLAYWRIGHT_CHROME_PATH` to a Chrome or Chrome headless shell binary to use that instead (it is launched with `--no-sandbox` and SwiftShader WebGL). Playwright starts its own Vite servers on 127.0.0.1:4391 and 4392; set `PLAYWRIGHT_PORT` to move them (the second takes the next port), so two checkouts can test at once.
 
+- `pnpm check`: lint, types and the fast unit tests, the one to run before a commit
+- `pnpm lint`: ESLint (`eslint.config.mjs`); `pnpm lint --fix` fixes what it can
+- `pnpm typecheck`: TypeScript over the site and its tests
 - `pnpm test`: counter, unit, behavior and visual tests (not secrets)
 - `pnpm test:counter`: Node tests for the high five counter in `counter/test`, also run in CI
 - `pnpm test:unit`: Vitest tests in `tests/unit`
@@ -49,6 +52,14 @@ Install a browser once with `pnpm exec playwright install chromium`, or set `PLA
 - `pnpm test:visual`: screenshot tests in `tests/visual`, including `isolation.spec.ts`, which runs on a second Vite server (`vite.isolation.config.ts`, port 4392) whose live stylesheet and Tailwind theme are deliberately broken and checks that every past version still matches its baseline, before and after navigating to and from `/`
 - `pnpm test:visual:update-live`: regenerate the live site baselines only
 - `pnpm test:secrets`: password secret tests, local only
+
+### CI
+
+`.github/workflows/test.yml` runs lint, types, build and unit tests in one job, and the full browser suite split over 10 machines with one worker each. Two workers on one machine starve each other's physics and fail tests that are fine.
+
+### Debug hooks
+
+In dev the site hangs hooks on `window` (`window.__pocket`, `window.__station`) for tests and the console. Declare each one's type in `declare global { interface Window { __name?: ... } }` next to the code that sets it. Specs then use `window.__name!` with full types and never cast `window`.
 
 ### Password secrets
 
