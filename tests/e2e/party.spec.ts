@@ -388,7 +388,15 @@ test("each party frame stays cheap: one style pass, no layout, a few DOM writes,
       w.__writeWatch.observe(document.body, { attributes: true, childList: true, subtree: true, characterData: true });
     });
     const a = await counts();
-    await expect.poll(() => party(page, (p) => p.frames()), { timeout: 15_000 }).toBeGreaterThanOrEqual(a.frames + 12);
+    // waits in the page, since every Playwright call lays the page out itself; over 60 frames the two readings barely count
+    await page.evaluate(
+      (until) =>
+        new Promise<void>((done) => {
+          const look = () => (window.__party!.frames() >= until ? done() : void requestAnimationFrame(look));
+          look();
+        }),
+      a.frames + 60,
+    );
     const b = await counts();
     const writes = await page.evaluate(() => {
       const w = window as unknown as { __writes: number; __writeWatch: MutationObserver };

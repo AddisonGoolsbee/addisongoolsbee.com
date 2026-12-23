@@ -43,8 +43,8 @@ async function talkThrough(page: Page) {
 async function knock(page: Page, talk: string) {
   const d = await door(page);
   if (!(await page.evaluate(() => !!document.pointerLockElement))) await page.mouse.click(...centre(page));
-  await page.evaluate((p) => (window as unknown as { __moon: Probe }).__moon.face(p), d.door);
   await page.mouse.move(...centre(page));
+  await page.evaluate((p) => (window as unknown as { __moon: Probe }).__moon.face(p), d.door);
   await expect(world(page)).toHaveAttribute("data-hover", "neighbor-door");
   await page.mouse.click(...centre(page));
   await expect(world(page)).toHaveAttribute("data-neighbor-talk", talk, { timeout: 5_000 });

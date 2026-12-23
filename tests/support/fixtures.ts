@@ -228,6 +228,7 @@ export type Access = "all" | "none";
 // Headless Chrome can't be trusted with pointer lock: macOS refuses it, and Linux floods itself with
 // synthesized mouse moves (50,000 a second) while it's held, which starves every frame. e2e stands one in.
 const fakePointerLock = () => {
+  if (!Element.prototype.requestPointerLock.toString().includes("[native code]")) return;
   let held: Element | null = null;
   const set = (el: Element | null) => {
     if (held === el) return;
@@ -235,7 +236,17 @@ const fakePointerLock = () => {
     document.dispatchEvent(new Event("pointerlockchange"));
   };
   Object.defineProperty(Document.prototype, "pointerLockElement", { get: () => held, configurable: true });
-  Element.prototype.requestPointerLock = function (this: Element) { set(this); return Promise.resolve(); } as typeof Element.prototype.requestPointerLock;
+  Element.prototype.requestPointerLock = function (this: Element) {
+    return new Promise<void>((done) => {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => {
+        port1.close();
+        set(this);
+        done();
+      };
+      port2.postMessage(0);
+    });
+  } as typeof Element.prototype.requestPointerLock;
   Document.prototype.exitPointerLock = () => set(null);
   addEventListener("keydown", (e) => e.key === "Escape" && set(null), true);
 };
