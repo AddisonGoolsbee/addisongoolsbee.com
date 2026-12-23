@@ -197,6 +197,16 @@ export function buildTrain(world: World, scene: Object3D, theta: number, pose: C
     column,
     lamp,
     stackTop: new Vector3(0, 1.4, 1.15),
+    // driving is capped at the world's top speed, so a jump further than one step has to be placed
+    place(theta: number, offset: Vector3) {
+      const q = new Quaternion();
+      for (const c of cars) {
+        pose(theta, c.s, c.position, c.q);
+        c.position.add(offset);
+        for (const part of c.parts) part.body.teleport(part.at.clone().applyQuaternion(c.q).add(c.position), q.copy(c.q));
+      }
+      for (const part of cradleParts) part.body.teleport(part.at.clone().add(PIVOT).applyQuaternion(tender.q).add(tender.position), q.copy(tender.q));
+    },
     drive(theta: number, alpha: number, h: number, offset?: Vector3) {
       const p = new Vector3();
       const q = new Quaternion();

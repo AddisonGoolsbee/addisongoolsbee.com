@@ -561,8 +561,7 @@ export function createRingline(o: RinglineOptions) {
     state.prevOffset.copy(state.offset);
     layRails();
     rails.set(1);
-    train.drive(state.theta, 0, world.fixed, state.offset);
-    world.fixedStep();
+    train.place(state.theta, state.offset);
     train.show(state.theta, 0, 0, state.offset);
     putAt(character, look, absolute(locoFrame(), o.arrival), spurUp);
     o.onFade(true, "#05070f");
